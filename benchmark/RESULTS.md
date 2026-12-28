@@ -27,3 +27,11 @@ Same machine, Node version, command, and harness settings. The optimized parser 
 | parse large nested array | 3,880,551 | 1,853,893 | 2.09× |
 | build JSON result model | 208,335 | 122,901 | 1.70× |
 | build plain-text result model | 8,392 | 9,133 | no material gain |
+
+## Preview case 0.3.0
+
+The view layer adds one case for clipping a large plain-text output to its immediate preview window. Measured with the same environment and harness:
+
+| Case | ns/op | ops/s |
+| --- | ---: | ---: |
+| clip large plain output | 71 | 14,119,439 |

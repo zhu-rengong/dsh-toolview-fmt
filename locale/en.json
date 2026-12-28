@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Tool view formatter",
+    "description": "Presents Roslyn MCP tool input and text output as readable fields, with a raw-text switch.",
+    "detail": "docs/DETAIL.md"
+  }
+}

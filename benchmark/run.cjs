@@ -5,6 +5,7 @@ const { performance } = require('node:perf_hooks')
 const { benchmark } = require('./harness.cjs')
 const { parseJsonAst } = require('../src/json-ast.cjs')
 const { buildCallModel } = require('../src/io-model.cjs')
+const { clipText, LIMITS } = require('../src/view-model.cjs')
 
 function referencesPayload(count) {
   return JSON.stringify({
@@ -50,6 +51,7 @@ const cases = [
   ['parse large nested array', () => parseJsonAst(largeArray)],
   ['build JSON result model', () => buildCallModel({ phase: 'result', block: resultBlock })],
   ['build plain-text result model', () => buildCallModel({ phase: 'result', block: plainBlock })],
+  ['clip large plain output', () => clipText(plainText, LIMITS.rawPreviewChars)],
 ]
 
 const results = cases.map(([name, fn]) => benchmark(name, fn))

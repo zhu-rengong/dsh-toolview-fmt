@@ -1,15 +1,21 @@
 {
   "name": "dsh-toolview-fmt",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "A DSH plugin for readable tool-call input and text output.",
   "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
   "scripts": {
+    "build": "node scripts/build-client.mjs",
+    "pretest": "npm run build",
     "test": "node --test",
     "bench": "node benchmark/run.cjs"
-  },
-  "exports": {
-    ".": "./index.js"
   },
   "files": [
     "index.js",
@@ -23,5 +29,19 @@
   ],
   "engines": {
     "dsh": "^0.4.0-rc.1"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-tool"
+      ]
+    }
   }
 }
