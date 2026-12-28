@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "工具 JSON 查看器",
-    "description": "在独立右侧面板中查看工具输入与输出，仅对有效 JSON 进行缩进，不改动原卡片。",
+    "title": "工具 YAML 查看器",
+    "description": "在只读右侧面板中将所选工具调用的输入和输出转换为 YAML，不改动任何卡片。",
     "detail": "docs/DETAIL.md"
   }
 }

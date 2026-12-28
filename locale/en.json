@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Tool JSON viewer",
-    "description": "Views tool input and output in a separate right-sidebar panel and indents valid JSON without changing any card.",
+    "title": "Tool YAML viewer",
+    "description": "Converts the input and output of a selected tool call to YAML in a read-only right-sidebar panel without changing any card.",
     "detail": "docs/DETAIL.md"
   }
 }

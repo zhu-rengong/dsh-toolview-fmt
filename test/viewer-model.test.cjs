@@ -2,7 +2,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { collectToolCalls } = require('../src/viewer-model.cjs')
+const { collectToolCalls, convertSelectedCall } = require('../src/viewer-model.cjs')
 
 function snapshotOf(entries) {
   return {
@@ -15,7 +15,7 @@ function callNode(root) {
   return { kind: 'tool-call', data: { root } }
 }
 
-test('collects every tool call recursively without filtering by tool name', () => {
+test('collects only lightweight metadata without converting any invocation', () => {
   const root = {
     kind: 'tool-result',
     callId: 'root-1',
@@ -34,36 +34,59 @@ test('collects every tool call recursively without filtering by tool name', () =
   const snapshot = snapshotOf([
     ['user', { kind: 'user' }],
     ['first', callNode(root)],
+    ['duplicate', callNode({ ...root })],
     ['second', callNode({
       kind: 'tool-result',
       callId: 'root-2',
-      name: 'another_tool',
-      call: { name: 'another_tool', argsRaw: 'not json' },
-      content: [{ type: 'text', text: 'plain output' }],
+      name: 'exit_plan_mode',
+      call: { name: 'exit_plan_mode', argsRaw: '{"plan":"one\\ntwo"}' },
+      content: [{ type: 'text', text: 'Plan approved.' }],
       isError: false,
       subCalls: [],
     })],
   ])
   const before = structuredClone(root)
   const calls = collectToolCalls(snapshot)
-  assert.deepEqual(calls.map(call => [call.callId, call.depth]), [
-    ['root-1', 0],
-    ['child-1', 1],
-    ['root-2', 0],
+  assert.deepEqual(calls.map(call => [call.callId, call.depth, call.state]), [
+    ['root-1', 0, 'completed'],
+    ['child-1', 1, 'running'],
+    ['root-2', 0, 'completed'],
   ])
-  assert.equal(calls[0].name, 'some_custom_tool')
-  assert.match(calls[0].input.text, /\n  "symbol": "A\.B"\n/)
-  assert.match(calls[0].output.text, /\n      "file": "A\.cs"/)
-  assert.equal(calls[1].state, 'running')
-  assert.equal(calls[1].input.text, '{\n  "x": 1\n}')
-  assert.equal(calls[1].output.availability, 'pending')
-  assert.equal(calls[2].input.text, 'not json')
-  assert.equal(calls[2].output.text, 'plain output')
+  assert.equal(calls[0].input, undefined)
+  assert.equal(calls[0].output, undefined)
+  assert.equal(calls[0].source, root)
   assert.deepEqual(root, before)
 })
 
-test('preserves invalid JSON and separates output text from non-text blocks', () => {
-  const snapshot = snapshotOf([['one', callNode({
+test('converts only the selected call input and output independently', () => {
+  const root = {
+    kind: 'tool-result',
+    callId: 'root-1',
+    name: 'some_custom_tool',
+    call: { name: 'some_custom_tool', argsRaw: '{"symbol":"A.B","flags":["x","y"]}' },
+    content: [{ type: 'text', text: 'plain output' }],
+    isError: false,
+    subCalls: [{
+      phase: 'start',
+      callId: 'child-1',
+      name: 'child_tool',
+      argsRaw: '{"x":1}',
+      subCalls: [],
+    }],
+  }
+  const calls = collectToolCalls(snapshotOf([['one', callNode(root)]]))
+  const converted = convertSelectedCall(calls[0].source)
+  assert.equal(converted.input.text, 'symbol: A.B\nflags:\n  - x\n  - "y"')
+  assert.equal(converted.output.text, 'plain output')
+
+  const running = convertSelectedCall(calls[1].source)
+  assert.equal(running.input.text, 'x: 1')
+  assert.equal(running.output.availability, 'pending')
+  assert.equal(running.output.text, null)
+})
+
+test('separates valid JSON output blocks from plain text and non-text blocks', () => {
+  const block = {
     kind: 'tool-result',
     callId: 'one',
     name: 'tool',
@@ -75,31 +98,27 @@ test('preserves invalid JSON and separates output text from non-text blocks', ()
     ],
     isError: false,
     subCalls: [],
-  })]])
-  const [call] = collectToolCalls(snapshot)
-  assert.equal(call.input.text, '{"unterminated":')
-  assert.equal(call.output.text, '{\n  "valid": [\n    1,\n    2\n  ]\n}\n\nplain note')
-  assert.deepEqual(call.output.otherTypes, ['image'])
-  assert.equal(JSON.stringify(call).includes('ignored'), false)
+  }
+  const result = convertSelectedCall(block)
+  assert.equal(result.input.text, '{"unterminated":')
+  assert.equal(result.output.text, 'valid:\n  - 1\n  - 2\n\nplain note')
+  assert.deepEqual(result.output.otherTypes, ['image'])
+  assert.equal(JSON.stringify(result).includes('ignored'), false)
 })
 
-test('deduplicates repeated ids and ignores non-tool nodes and missing roots', () => {
-  const block = {
-    phase: 'preparing',
-    callId: 'same',
-    name: 'preparing_tool',
-    subCalls: [],
+test('maps lifecycle states without parsing content', () => {
+  const base = { callId: 'call', name: 'tool', subCalls: [] }
+  const states = [
+    [{ ...base, phase: 'preparing' }, 'preparing'],
+    [{ ...base, phase: 'start', argsRaw: '{}' }, 'running'],
+    [{ ...base, kind: 'tool-result', content: [], isError: false, meta: { stopped: true } }, 'stopped'],
+    [{ ...base, kind: 'tool-result', content: [], isError: true, error: { code: 'interrupted' } }, 'stopped'],
+    [{ ...base, kind: 'tool-result', content: [], isError: true, error: { code: 'DENIED' } }, 'failed'],
+    [{ ...base, kind: 'tool-result', content: [], isError: false }, 'completed'],
+  ]
+  for (const [block, expected] of states) {
+    const calls = collectToolCalls(snapshotOf([['call', callNode(block)]]))
+    assert.equal(calls[0].state, expected)
   }
-  const snapshot = snapshotOf([
-    ['one', callNode(block)],
-    ['duplicate', callNode({ ...block })],
-    ['empty', { kind: 'tool-call', data: {} }],
-    ['assistant', { kind: 'assistant-step' }],
-  ])
-  const calls = collectToolCalls(snapshot)
-  assert.equal(calls.length, 1)
-  assert.equal(calls[0].state, 'preparing')
-  assert.equal(calls[0].input.availability, 'pending')
-  assert.equal(calls[0].output.availability, 'pending')
   assert.deepEqual(collectToolCalls(null), [])
 })

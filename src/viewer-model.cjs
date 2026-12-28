@@ -1,10 +1,19 @@
 'use strict'
 
-const { buildCallModel } = require('./io-model.cjs')
-const { formatJsonAst } = require('./json-format.cjs')
+const { formatYamlText } = require('./yaml-format.cjs')
 
 function phaseOf(block) {
   return block !== null && typeof block === 'object' && 'kind' in block ? 'result' : block.phase
+}
+
+function stateOf(phase, block) {
+  if (phase === 'preparing') return 'preparing'
+  if (phase === 'start') return 'running'
+  const stopped = block.error?.code === 'interrupted'
+    || (block.meta !== null && typeof block.meta === 'object'
+      && !Array.isArray(block.meta) && block.meta.stopped === true)
+  if (stopped) return 'stopped'
+  return block.isError === true ? 'failed' : 'completed'
 }
 
 function nameOf(block, phase) {
@@ -12,39 +21,31 @@ function nameOf(block, phase) {
   return block.name || ''
 }
 
-function formattedText(entry) {
-  if (entry.kind === 'json') return formatJsonAst(entry.json.root)
-  return entry.raw
+function inputRaw(phase, block) {
+  if (phase === 'preparing') return { availability: 'pending', raw: null }
+  if (phase === 'start') {
+    return { availability: 'recorded', raw: typeof block.argsRaw === 'string' ? block.argsRaw : '' }
+  }
+  if (block.call === null || typeof block.call !== 'object') {
+    return { availability: 'unavailable', raw: null }
+  }
+  return { availability: 'recorded', raw: typeof block.call.argsRaw === 'string' ? block.call.argsRaw : '' }
 }
 
-function toViewerCall(block, depth) {
-  const phase = phaseOf(block)
-  const model = buildCallModel({ phase, block })
-  const otherTypes = []
-  let outputText = null
-  if (model.output.availability === 'recorded') {
-    const parts = []
-    for (const item of model.output.blocks) {
-      if (item.kind === 'other') otherTypes.push(item.contentType)
-      else parts.push(formattedText(item))
+function outputRaw(phase, block) {
+  if (phase !== 'result') return { availability: 'pending', blocks: [] }
+  if (!Array.isArray(block.content)) return { availability: 'unavailable', blocks: [] }
+  if (block.content.length === 0) return { availability: 'empty', blocks: [] }
+  const blocks = block.content.map(item => {
+    if (item !== null && typeof item === 'object' && item.type === 'text' && typeof item.text === 'string') {
+      return { kind: 'text', raw: item.text }
     }
-    outputText = parts.join('\n\n')
-  }
-  return {
-    callId: block.callId,
-    name: nameOf(block, phase),
-    depth,
-    state: model.state,
-    input: {
-      availability: model.input.availability,
-      text: model.input.availability === 'recorded' ? formattedText(model.input) : null,
-    },
-    output: {
-      availability: model.output.availability,
-      text: outputText,
-      otherTypes,
-    },
-  }
+    const contentType = item !== null && typeof item === 'object' && typeof item.type === 'string'
+      ? item.type
+      : 'unknown'
+    return { kind: 'other', contentType }
+  })
+  return { availability: 'recorded', blocks }
 }
 
 function collectToolCalls(snapshot) {
@@ -60,12 +61,18 @@ function collectToolCalls(snapshot) {
       if (seen.has(block.callId)) return
       seen.add(block.callId)
     }
-    calls.push(toViewerCall(block, depth))
+    const phase = phaseOf(block)
+    calls.push({
+      callId: block.callId,
+      name: nameOf(block, phase),
+      depth,
+      state: stateOf(phase, block),
+      source: block,
+    })
     if (Array.isArray(block.subCalls)) {
       for (const child of block.subCalls) append(child, depth + 1)
     }
   }
-
   for (const key of snapshot.order) {
     const node = snapshot.nodes.get(key)
     if (node?.kind !== 'tool-call') continue
@@ -74,4 +81,31 @@ function collectToolCalls(snapshot) {
   return calls
 }
 
-module.exports = { collectToolCalls }
+function convertSelectedCall(block) {
+  const phase = phaseOf(block)
+  const input = inputRaw(phase, block)
+  const output = outputRaw(phase, block)
+  const otherTypes = []
+  let outputText = null
+  if (output.availability === 'recorded') {
+    const parts = []
+    for (const item of output.blocks) {
+      if (item.kind === 'other') otherTypes.push(item.contentType)
+      else parts.push(formatYamlText(item.raw))
+    }
+    outputText = parts.join('\n\n')
+  }
+  return {
+    input: {
+      availability: input.availability,
+      text: input.availability === 'recorded' ? formatYamlText(input.raw) : null,
+    },
+    output: {
+      availability: output.availability,
+      text: outputText,
+      otherTypes,
+    },
+  }
+}
+
+module.exports = { collectToolCalls, convertSelectedCall }

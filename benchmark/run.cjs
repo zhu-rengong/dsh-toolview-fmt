@@ -4,9 +4,9 @@ const os = require('node:os')
 const { performance } = require('node:perf_hooks')
 const { benchmark } = require('./harness.cjs')
 const { parseJsonAst } = require('../src/json-ast.cjs')
-const { formatJsonText } = require('../src/json-format.cjs')
-const { buildCallModel } = require('../src/io-model.cjs')
-const { collectToolCalls } = require('../src/viewer-model.cjs')
+const { formatYamlText } = require('../src/yaml-format.cjs')
+const { collectToolCalls, convertSelectedCall } = require('../src/viewer-model.cjs')
+const methodSourceFixture = require('../test/fixtures/get-method-source.json')
 
 function referencesPayload(count) {
   return JSON.stringify({
@@ -33,17 +33,17 @@ const largeArray = JSON.stringify(Array.from({ length: 2000 }, (_, index) => ({
   nested: { score: index * 1.25, tags: ['one', 'two'] },
 })))
 const plainText = 'Build succeeded.\nWarnings: 0\nErrors: 0\n'.repeat(4000)
-const resultBlock = {
-  call: { argsRaw: input },
-  content: [{ type: 'text', text: references }],
+const methodBlock = {
+  kind: 'tool-result',
+  callId: 'method-source',
+  name: 'mcp__baro-roslyn-codelens__get_method_source',
+  call: {
+    name: 'mcp__baro-roslyn-codelens__get_method_source',
+    argsRaw: JSON.stringify(methodSourceFixture.arguments),
+  },
+  content: [{ type: 'text', text: JSON.stringify(methodSourceFixture.result) }],
   isError: false,
-  meta: null,
-}
-const plainBlock = {
-  call: { argsRaw: '{}' },
-  content: [{ type: 'text', text: plainText }],
-  isError: false,
-  meta: null,
+  subCalls: [],
 }
 
 function viewerSnapshot(count) {
@@ -76,11 +76,11 @@ const cases = [
   ['parse input object', () => parseJsonAst(input)],
   ['parse reference result', () => parseJsonAst(references)],
   ['parse large nested array', () => parseJsonAst(largeArray)],
-  ['build JSON result model', () => buildCallModel({ phase: 'result', block: resultBlock })],
-  ['build plain-text result model', () => buildCallModel({ phase: 'result', block: plainBlock })],
-  ['format reference result', () => formatJsonText(references)],
-  ['format large nested array', () => formatJsonText(largeArray)],
-  ['leave plain text unchanged', () => formatJsonText(plainText)],
+  ['format reference result to YAML', () => formatYamlText(references)],
+  ['format large nested array to YAML', () => formatYamlText(largeArray)],
+  ['leave plain text unchanged', () => formatYamlText(plainText)],
+  ['format method-source result to YAML', () => formatYamlText(JSON.stringify(methodSourceFixture.result))],
+  ['convert selected method-source call', () => convertSelectedCall(methodBlock)],
   ['collect 100 viewer calls', () => collectToolCalls(viewerData)],
 ]
 

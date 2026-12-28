@@ -1,0 +1,98 @@
+{
+  "arguments": {
+    "symbols": [
+      "UiFramework.UiDisplay.Capture",
+      "UiFramework.UiDisplay.Simulate",
+      "UiFramework.UiHost.AdvanceFrame",
+      "UiFramework.ViewLoader.Load",
+      "UiFramework.WindowDraw.DrawInto"
+    ],
+    "limit": 20
+  },
+  "result": {
+    "items": [
+      {
+        "requestedSymbol": "UiFramework.UiDisplay.Capture",
+        "status": "ok",
+        "symbol": "UiFramework.UiDisplay.Capture(UiFramework.UiLayoutMode)",
+        "kind": "method",
+        "file": "D:\\Code Repository\\FakeFish\\Mods\\barotrauma-mod-sandboxmenu\\UiFramework\\UiDisplay.cs",
+        "startLine": 105,
+        "endLine": 116,
+        "source": "    public static UiDisplay Capture(UiLayoutMode mode = UiLayoutMode.Fixed)\n    {\n        var graphics = GameSettings.CurrentConfig.Graphics;\n        return new UiDisplay(\n            GUI.Canvas.Rect,\n            MathF.Max(0.01f, GUI.Scale),\n            MathF.Max(0.01f, graphics.HUDScale),\n            MathF.Max(0.01f, graphics.TextScale),\n            GameSettings.CurrentConfig.Language.ToString(),\n            mode,\n            hostStyleScale: MathF.Max(0.01f, graphics.HUDScale));\n    }",
+        "project": "UiFramework",
+        "candidates": null,
+        "origin": null,
+        "note": null
+      },
+      {
+        "requestedSymbol": "UiFramework.UiDisplay.Simulate",
+        "status": "ok",
+        "symbol": "UiFramework.UiDisplay.Simulate(int, int, float, float, UiFramework.UiLayoutMode, UiFramework.UiFontGrowth?, float)",
+        "kind": "method",
+        "file": "D:\\Code Repository\\FakeFish\\Mods\\barotrauma-mod-sandboxmenu\\UiFramework\\UiDisplay.cs",
+        "startLine": 118,
+        "endLine": 135,
+        "source": "    public static UiDisplay Simulate(\n        int width,\n        int height,\n        float hudScale,\n        float textScale,\n        UiLayoutMode mode = UiLayoutMode.Fixed,\n        UiFontGrowth? fontGrowth = null,\n        float hostStyleScale = 1f)\n    {\n        if (width <= 0) { throw new ArgumentOutOfRangeException(nameof(width)); }\n        if (height <= 0) { throw new ArgumentOutOfRangeException(nameof(height)); }\n        if (hudScale <= 0f) { throw new ArgumentOutOfRangeException(nameof(hudScale)); }\n        if (textScale <= 0f) { throw new ArgumentOutOfRangeException(nameof(textScale)); }\n\n        float layoutScale = DisplayMath.LayoutScale(width, height, hudScale);\n\n        return new UiDisplay(new Rectangle(0, 0, width, height), layoutScale, hudScale, textScale, mode: mode, fontGrowth: fontGrowth, hostStyleScale: hostStyleScale);\n    }",
+        "project": "UiFramework",
+        "candidates": null,
+        "origin": null,
+        "note": null
+      },
+      {
+        "requestedSymbol": "UiFramework.UiHost.AdvanceFrame",
+        "status": "ok",
+        "symbol": "UiFramework.UiHost.AdvanceFrame(float)",
+        "kind": "method",
+        "file": "D:\\Code Repository\\FakeFish\\Mods\\barotrauma-mod-sandboxmenu\\UiFramework\\UiHost.cs",
+        "startLine": 7,
+        "endLine": 7,
+        "source": "    public static void AdvanceFrame(float deltaTime) => Animation.AnimationClock.Advance(deltaTime);",
+        "project": "UiFramework",
+        "candidates": null,
+        "origin": null,
+        "note": null
+      },
+      {
+        "requestedSymbol": "UiFramework.ViewLoader.Load",
+        "status": "ok",
+        "symbol": "UiFramework.ViewLoader.Load(string, object?, System.Action<UiFramework.ViewContext>?, System.Action<string>?, Barotrauma.RectTransform?, UiFramework.UiDisplay?)",
+        "kind": "method",
+        "file": "D:\\Code Repository\\FakeFish\\Mods\\barotrauma-mod-sandboxmenu\\UiFramework\\ViewLoader.cs",
+        "startLine": 8,
+        "endLine": 18,
+        "source": "    public static ViewContext Load(\r\n        string fileName,\r\n        object? dataContext,\r\n        Action<ViewContext>? configure = null,\r\n        Action<string>? diagnosticSink = null,\r\n        RectTransform? parent = null,\r\n        UiDisplay? display = null)\r\n    {\r\n        MarkupNode root = MarkupSource.Load(fileName);\r\n        return Build(root, fileName, dataContext, configure, diagnosticSink, parent, display ?? UiDisplay.Capture());\r\n    }",
+        "project": "UiFramework",
+        "candidates": null,
+        "origin": null,
+        "note": null
+      },
+      {
+        "requestedSymbol": "UiFramework.WindowDraw.DrawInto",
+        "status": "ok",
+        "symbol": "UiFramework.WindowDraw.DrawInto(Barotrauma.GUIComponent, Microsoft.Xna.Framework.Graphics.SpriteBatch, Microsoft.Xna.Framework.Point)",
+        "kind": "method",
+        "file": "D:\\Code Repository\\FakeFish\\Mods\\barotrauma-mod-sandboxmenu\\UiFramework\\WindowDraw.cs",
+        "startLine": 17,
+        "endLine": 33,
+        "source": "    public static void DrawInto(GUIComponent root, SpriteBatch spriteBatch, Point shift)\r\n    {\r\n        RectTransform transform = root.RectTransform;\r\n        Point original = transform.ScreenSpaceOffset;\r\n\r\n        try\r\n        {\r\n            transform.ScreenSpaceOffset = original + shift;\r\n            root.DrawManually(spriteBatch, alsoChildren: true, recursive: true);\r\n        }\r\n        finally\r\n        {\r\n            transform.ScreenSpaceOffset = original;\r\n\r\n            RestoreAutoDraw(root);\r\n        }\r\n    }",
+        "project": "UiFramework",
+        "candidates": null,
+        "origin": null,
+        "note": null
+      }
+    ],
+    "totalCount": 5,
+    "truncated": false,
+    "limit": 20,
+    "summary": {
+      "byStatus": {
+        "ok": 5,
+        "notFound": 0,
+        "ambiguous": 0,
+        "metadata": 0,
+        "unsupportedKind": 0
+      }
+    }
+  }
+}

@@ -48,3 +48,18 @@ Recorded on 2026-12-28 with the same Node version, machine, and harness. The vie
 | collect 100 viewer calls | 376,368 | 2,657 |
 
 The plain-text case returns before formatting. The reference and nested-array cases include validation, parsing, and whitespace-only formatting.
+
+## On-demand YAML viewer 0.5.0
+
+Recorded on 2026-12-28 with the same Node version, machine, and harness:
+
+| Case | ns/op | ops/s |
+| --- | ---: | ---: |
+| format reference result to YAML | 481,791 | 2,076 |
+| format large nested array to YAML | 7,877,891 | 127 |
+| leave plain text unchanged | 7,887 | 126,786 |
+| format method-source result to YAML | 99,658 | 10,034 |
+| convert selected method-source call | 96,021 | 10,414 |
+| collect 100 viewer calls | 8,056 | 124,131 |
+
+Collecting 100 calls now reads metadata only and is about 46.7× faster than the previous eager conversion path (`376,368` ns/op). YAML formatting runs only when its call is selected. The method-source cases use the recorded fixture in `test/fixtures/get-method-source.json`.

@@ -20,10 +20,9 @@ for (const key of englishKeys) {
 
 const sourceFiles = [
   'client.cjs',
-  'io-model.cjs',
   'json-ast.cjs',
-  'json-format.cjs',
   'viewer-model.cjs',
+  'yaml-format.cjs',
 ]
 const modules = []
 for (const file of sourceFiles) {
