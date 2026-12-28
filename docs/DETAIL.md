@@ -1,19 +1,21 @@
-# Tool YAML viewer
+# Tool YAML preview
 
-This plugin opens a read-only panel in the right sidebar. It does not add, remove, or alter any tool card.
+This plugin adds a temporary YAML preview for tool calls that use the generic card. It does not replace dedicated built-in or third-party tool cards.
 
-## Use
+## Button placement
 
-Open the right-sidebar add-tab guide and choose **Tool YAML**. The panel lists every tool call currently published for the session, including nested calls. No data is converted when the panel opens or while calls accumulate. Choose one call from the picker.
+The plugin observes tool names in the current session and registers a generic-card view for each discovered name with a priority that lets every dedicated tool view win. The button therefore appears only where DSH would otherwise use its generic card, including MCP and custom tools.
 
-Only the chosen call's input and output are processed. Selecting another call discards the previous result and converts the new one. Closing the panel discards the displayed result. If the chosen call is still running, its YAML updates as new data arrives.
+The generic card keeps a simple header with folding, tool name, status, the `YAML` button, and Inspect when the host offers it. Expanded content stays plain: input and output are shown as recorded, without YAML conversion.
 
-Each input and each output text block is handled independently. A whole text that is valid JSON becomes block-style YAML. Plain text, invalid JSON, truncated JSON, and JSON mixed with other text stay as recorded. No configured size limit truncates the content. The upstream tool can still truncate its own result.
+## Preview
+
+Choosing `YAML` opens an in-app dialog over the conversation. The call snapshot is taken at click time and converted once. Only that call's input and every output text block are processed. Whole valid JSON becomes block-style YAML; other text stays unchanged. No configured length limit truncates the content. Closing the dialog with its Close button, Escape, or a backdrop click discards the preview.
+
+The preview shows no online updates; reopen it to convert newer data for a running call.
 
 ## YAML details
 
-Objects become mappings and arrays become sequences. Empty containers and scalar values use natural YAML forms. Strings are written plainly only when safe; ambiguous or special values are double-quoted. Multiline strings use literal blocks with explicit indentation so code and other structured text keep their layout. YAML parsing normalizes CRLF inside literal blocks to LF. JSON number spelling and duplicate-key order are preserved.
+Objects become mappings, arrays become sequences, and two-space indentation expresses nesting. Multiline strings use literal blocks to keep source layout. Ambiguous scalars are quoted; keys and strings that YAML could read as another type are protected. JSON number spelling and duplicate-key order are preserved. YAML parsing normalizes CRLF inside literal blocks to LF.
 
-## Boundaries
-
-The panel is opt-in and separate from the conversation. It adds no controls to cards, does not inject page text, and does not write session data or browser storage. Calls not loaded into the session view are not available in the picker.
+Dedicated views such as files, terminal, images, and user questions remain untouched, as do automatically denied review rows that bypass tool-view dispatch.

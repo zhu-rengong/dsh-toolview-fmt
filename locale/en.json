@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Tool YAML viewer",
-    "description": "Converts the input and output of a selected tool call to YAML in a read-only right-sidebar panel without changing any card.",
+    "title": "Tool YAML preview",
+    "description": "Adds a YAML button to generic tool cards that converts the selected call to YAML in a temporary preview, without changing dedicated cards.",
     "detail": "docs/DETAIL.md"
   }
 }

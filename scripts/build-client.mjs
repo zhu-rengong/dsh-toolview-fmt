@@ -21,6 +21,7 @@ for (const key of englishKeys) {
 const sourceFiles = [
   'client.cjs',
   'json-ast.cjs',
+  'preview-store.cjs',
   'viewer-model.cjs',
   'yaml-format.cjs',
 ]

@@ -63,3 +63,17 @@ Recorded on 2026-12-28 with the same Node version, machine, and harness:
 | collect 100 viewer calls | 8,056 | 124,131 |
 
 Collecting 100 calls now reads metadata only and is about 46.7× faster than the previous eager conversion path (`376,368` ns/op). YAML formatting runs only when its call is selected. The method-source cases use the recorded fixture in `test/fixtures/get-method-source.json`.
+
+## Generic-card button 0.6.0
+
+Same environment and harness. The button adds discovery and preview scheduling, while the measured conversion path is unchanged:
+
+| Case | ns/op | ops/s |
+| --- | ---: | ---: |
+| format reference result to YAML | 479,320 | 2,086 |
+| leave plain text unchanged | 7,736 | 129,272 |
+| format method-source result to YAML | 102,072 | 9,797 |
+| convert selected method-source call | 97,170 | 10,291 |
+| collect 100 viewer calls | 8,311 | 120,329 |
+
+Discovery remains metadata-only. Conversion begins only after a preview opens.

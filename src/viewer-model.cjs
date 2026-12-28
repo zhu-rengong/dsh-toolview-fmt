@@ -81,31 +81,53 @@ function collectToolCalls(snapshot) {
   return calls
 }
 
-function convertSelectedCall(block) {
+function readCallRaw(block) {
   const phase = phaseOf(block)
   const input = inputRaw(phase, block)
   const output = outputRaw(phase, block)
   const otherTypes = []
+  const texts = []
   let outputText = null
   if (output.availability === 'recorded') {
-    const parts = []
     for (const item of output.blocks) {
       if (item.kind === 'other') otherTypes.push(item.contentType)
-      else parts.push(formatYamlText(item.raw))
+      else texts.push(item.raw)
     }
-    outputText = parts.join('\n\n')
+    outputText = texts.join('\n\n')
   }
   return {
     input: {
       availability: input.availability,
-      text: input.availability === 'recorded' ? formatYamlText(input.raw) : null,
+      raw: input.raw,
     },
     output: {
       availability: output.availability,
+      texts,
       text: outputText,
       otherTypes,
     },
   }
 }
 
-module.exports = { collectToolCalls, convertSelectedCall }
+function convertSelectedCall(block) {
+  const raw = readCallRaw(block)
+  return {
+    input: {
+      availability: raw.input.availability,
+      text: raw.input.availability === 'recorded' ? formatYamlText(raw.input.raw) : null,
+    },
+    output: {
+      availability: raw.output.availability,
+      text: raw.output.availability === 'recorded'
+        ? raw.output.texts.map(text => formatYamlText(text)).join('\n\n')
+        : null,
+      otherTypes: raw.output.otherTypes,
+    },
+  }
+}
+
+function callState(block) {
+  return stateOf(phaseOf(block), block)
+}
+
+module.exports = { callState, collectToolCalls, convertSelectedCall, readCallRaw }

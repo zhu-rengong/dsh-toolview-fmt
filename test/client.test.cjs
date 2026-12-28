@@ -11,6 +11,9 @@ const bundle = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8')
 function createEnvironment() {
   const styles = []
   const document = {
+    activeElement: null,
+    addEventListener() {},
+    removeEventListener() {},
     createElement(tag) {
       return {
         tag,
@@ -25,13 +28,14 @@ function createEnvironment() {
   }
   let entry
   const window = { __ModuleLoader__: { load(value) { entry = value } } }
-  vm.runInNewContext(bundle, { window, document })
+  vm.runInNewContext(bundle, { window, document, setTimeout, clearTimeout })
   return { entry, styles }
 }
 
 function createReact() {
   let hookIndex = 0
   let initialValues = []
+  let pendingEffects = []
   return {
     api: {
       createElement(type, props, ...children) {
@@ -54,10 +58,25 @@ function createReact() {
       useMemo(factory) {
         return factory()
       },
+      useEffect(effect) {
+        pendingEffects.push(effect)
+      },
+      useRef(initial) {
+        return { current: initial }
+      },
+      useSyncExternalStore(subscribe, getSnapshot) {
+        return getSnapshot()
+      },
     },
     render(reset = []) {
       hookIndex = 0
       initialValues = reset
+      pendingEffects = []
+    },
+    runEffects() {
+      const effects = pendingEffects
+      pendingEffects = []
+      for (const effect of effects) effect()
     },
   }
 }
@@ -70,7 +89,6 @@ function createPluginContext() {
   const registrations = []
   const injections = []
   const effects = []
-  const tabDefinitions = []
   let dictionaries = null
   let released = false
   const ctx = {
@@ -83,15 +101,6 @@ function createPluginContext() {
       register(ns, values) {
         dictionaries = { ns, values }
         return () => { released = true }
-      },
-      bind() {
-        return (key, params) => interpolate(dictionaries.values.en[key], params)
-      },
-    },
-    sidebarRightTabs: {
-      register(definition) {
-        tabDefinitions.push(definition)
-        return () => { definition.disposed = true }
       },
     },
     slots: {
@@ -111,7 +120,6 @@ function createPluginContext() {
     registrations,
     injections,
     effects,
-    tabDefinitions,
     dictionaries: () => dictionaries,
     released: () => released,
   }
@@ -130,7 +138,13 @@ function sampleSnapshot() {
       call: { name: 'exit_plan_mode', argsRaw: '{"plan":"line ONE\\nline TWO"}' },
       content: [{ type: 'text', text: 'Plan approved - carry out the plan.' }],
       isError: false,
-      subCalls: [],
+      subCalls: [{
+        phase: 'start',
+        callId: 'child-call',
+        name: 'child_lookup',
+        argsRaw: '{"value":1}',
+        subCalls: [],
+      }],
     })],
     ['two', callNode({
       kind: 'tool-result',
@@ -159,78 +173,118 @@ function findAll(node, predicate, found = []) {
   return found
 }
 
-function setup(t) {
+function treeText(node) {
+  if (node === null || node === undefined || typeof node === 'boolean') return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(treeText).join(' ')
+  return treeText(node.children)
+}
+
+function setup() {
   const environment = createEnvironment()
   const react = createReact()
   const plugin = environment.entry.factory(() => react.api)
   const context = createPluginContext()
   plugin.apply(context.ctx)
-  const translate = (key, params) => interpolate(context.dictionaries().values.en[key], params)
-  return { environment, react, plugin, context, translate }
+  const t = (key, params) => interpolate(context.dictionaries().values.en[key], params)
+  const observer = context.registrations.find(item => item.options.name === 'conversation.composer.dock')
+  react.render()
+  observer.component({ useChat: () => sampleSnapshot() })
+  react.runEffects()
+  const toolRegistrations = context.registrations.filter(item => item.options.name === 'tool.call.toolview')
+  return { environment, react, plugin, context, t, observer, toolRegistrations }
 }
 
-test('registers only the right-sidebar YAML tab', () => {
-  const { environment, plugin, context } = setup()
-  assert.equal(environment.entry.id, 'dsh-toolview-fmt')
-  assert.deepEqual([...plugin.inject], ['slots', 'locale', 'sidebarRightTabs'])
-  assert.deepEqual(context.injections, ['sidebar.right.pane.tab'])
-  assert.equal(context.registrations.length, 1)
-  assert.equal(context.registrations[0].options.name, 'sidebar.right.pane.tab')
-  assert.equal(context.registrations[0].options.key, 'dsh-toolview-fmt')
-  assert.equal(context.registrations[0].options.locale, 'dsh-toolview-fmt')
-  assert.equal(context.registrations.some(item => item.options.name === 'tool.call.toolview'), false)
-
-  const definition = context.tabDefinitions[0]
-  assert.equal(definition.priority, 'extension')
-  assert.equal(definition.title(), 'Tool YAML')
-  assert.equal(definition.guide[0].id, 'tool-yaml')
-  assert.match(definition.guide[0].description(), /YAML/)
+test('registers discovery and overlay seats instead of a sidebar tab', () => {
+  const environment = createEnvironment()
+  const react = createReact()
+  const plugin = environment.entry.factory(() => react.api)
+  assert.deepEqual([...plugin.inject], ['slots', 'locale'])
+  const context = createPluginContext()
+  plugin.apply(context.ctx)
+  assert.deepEqual(context.injections, ['conversation.composer.dock', 'shell.overlay'])
+  assert.equal(context.registrations.some(item => item.options.name === 'sidebar.right.pane.tab'), false)
+  const observer = context.registrations.find(item => item.options.name === 'conversation.composer.dock')
+  const overlay = context.registrations.find(item => item.options.name === 'shell.overlay')
+  assert.equal(observer.options.id, 'dsh-toolview-fmt-discovery')
+  assert.equal(overlay.options.id, 'dsh-toolview-fmt-preview')
+  assert.equal(overlay.options.locale, 'dsh-toolview-fmt')
   assert.equal(environment.styles.length, 1)
-
   for (const effect of context.effects) effect.cleanup()
   assert.equal(environment.styles[0].removed, true)
   assert.equal(context.released(), true)
-  assert.equal(definition.disposed, true)
-  assert.equal(context.registrations[0].disposed, true)
 })
 
-test('does no conversion until a call is explicitly selected', () => {
-  const { react, context, translate: t } = setup()
-  const component = context.registrations[0].component
-  const useChat = () => sampleSnapshot()
+test('discovers each generic tool name once across roots and subcalls', () => {
+  const { react, context, observer, toolRegistrations } = setup()
+  assert.deepEqual(toolRegistrations.map(item => item.options.key).sort(), [
+    'child_lookup',
+    'exit_plan_mode',
+    'mcp__example__lookup',
+  ])
+  for (const registration of toolRegistrations) {
+    assert.equal(registration.options.name, 'tool.call.toolview')
+    assert.equal(registration.options.priority, 100)
+    assert.equal(registration.options.locale, 'dsh-toolview-fmt')
+  }
+  react.render()
+  observer.component({ useChat: () => sampleSnapshot() })
+  react.runEffects()
+  assert.equal(context.registrations.filter(item => item.options.name === 'tool.call.toolview').length, 3)
+})
+
+test('renders a YAML button on the generic card and opens a temporary preview', async () => {
+  const { react, context, t, toolRegistrations } = setup()
+  const plan = toolRegistrations.find(item => item.options.key === 'exit_plan_mode')
+  const block = sampleSnapshot().nodes.get('one').data.root
+  react.render()
+  const card = plan.component({
+    t,
+    phase: 'result',
+    block,
+    callId: 'plan-call',
+    toolName: 'exit_plan_mode',
+    useDisclosure: () => ({ expanded: false, toggle() {} }),
+    inspect() {},
+  })
+  const button = findAll(card, node => node.type === 'button' && node.props.className === 'dsh-toolview-fmt-yaml-button')[0]
+  assert.equal(button.children.join(''), 'YAML')
+  assert.equal(button.props.title, 'Open YAML preview')
+  assert.match(button.props['aria-label'], /exit_plan_mode/)
+  assert.equal(findAll(card, node => node.props.className === 'dsh-toolview-fmt-body').length, 0)
 
   react.render()
-  const unselected = component({ useChat, t })
-  assert.equal(findAll(unselected, node => node.type === 'pre').length, 0)
-  assert.equal(findAll(unselected, node => node.type === 'section').length, 0)
-  const hint = findAll(unselected, node => node.type === 'p')[0]
-  assert.match(hint.children.join(''), /Choose a tool call/)
-  const select = findAll(unselected, node => node.type === 'select')[0]
-  assert.equal(select.props.value, '')
+  const expanded = plan.component({
+    t,
+    phase: 'result',
+    block,
+    callId: 'plan-call',
+    toolName: 'exit_plan_mode',
+    useDisclosure: () => ({ expanded: true, toggle() {} }),
+  })
+  assert.deepEqual(findAll(expanded, node => node.type === 'pre').map(node => node.children.join('')), [
+    '{"plan":"line ONE\\nline TWO"}',
+    'Plan approved - carry out the plan.',
+  ])
 
-  react.render(['plan-call'])
-  const selected = component({ useChat, t })
-  const text = findAll(selected, node => node.type === 'pre').map(node => node.children.join(''))
-  assert.deepEqual(text, [
+  button.props.onClick()
+  const overlay = context.registrations.find(item => item.options.name === 'shell.overlay')
+  react.render()
+  const loading = overlay.component({ t })
+  assert.match(treeText(loading), /Converting to YAML/)
+  await new Promise(resolve => setTimeout(resolve, 15))
+  react.render()
+  const ready = overlay.component({ t })
+  const pres = findAll(ready, node => node.type === 'pre')
+  assert.deepEqual(pres.map(node => node.children.join('')), [
     'plan: |2-\n  line ONE\n  line TWO',
     'Plan approved - carry out the plan.',
   ])
-  assert.equal(findAll(selected, node => node.type === 'option').length, 3)
+  assert.match(treeText(ready), /YAML preview/)
+  assert.match(treeText(ready), /exit_plan_mode/)
 
-  react.render(['yaml-call'])
-  const other = component({ useChat, t })
-  assert.deepEqual(findAll(other, node => node.type === 'pre').map(node => node.children.join('')), [
-    'symbol: A.B',
-    'items:\n  - file: A.cs\ntotal: 1',
-  ])
-})
-
-test('shows a minimal empty state when the session has no tool calls', () => {
-  const { react, context, translate: t } = setup()
-  const component = context.registrations[0].component
+  const close = findAll(ready, node => node.type === 'button' && node.props.className === 'dsh-toolview-fmt-close')[0]
+  close.props.onClick()
   react.render()
-  const tree = component({ useChat: () => ({ order: [], nodes: { get() {} } }), t })
-  assert.equal(findAll(tree, node => node.type === 'select').length, 0)
-  const notice = findAll(tree, node => node.type === 'p')[0]
-  assert.match(notice.children.join(''), /No tool calls in this session/)
+  assert.equal(overlay.component({ t }), null)
 })
