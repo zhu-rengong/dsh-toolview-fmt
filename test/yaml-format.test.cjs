@@ -116,6 +116,7 @@ test('round-trips keys and strings that need quoting or special block handling',
     strings: [
       '  leading and trailing  ',
       'tab\tinside',
+      'carriage\rreturn',
       'two\n\n',
       '\n',
       '\u0000\u0001',
