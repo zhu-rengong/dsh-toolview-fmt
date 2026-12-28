@@ -6,196 +6,308 @@
 }
 
 .dsh-toolview-fmt-card {
+  display: flex;
+  flex-direction: column;
   width: 100%;
   min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.dsh-toolview-fmt-header {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 8px 4px 10px;
+  color: var(--dsw-alias-label-tertiary);
 }
 
 .dsh-toolview-fmt-trigger {
   display: flex;
-  flex: 1 1 200px;
-  align-items: flex-start;
-  gap: 7px;
+  align-items: center;
+  width: 100%;
+  height: calc(24px + var(--dsh-content-font-delta, 0px));
   min-width: 0;
-  padding: 6px 2px;
+  padding: 0;
+  overflow: hidden;
   border: 0;
-  border-radius: 6px;
   outline: 0;
   background: transparent;
   color: inherit;
   font: inherit;
+  font-weight: 400;
   text-align: left;
+  user-select: text;
+}
+
+.dsh-toolview-fmt-trigger[data-expandable] {
   cursor: pointer;
 }
 
-.dsh-toolview-fmt-trigger-static {
-  cursor: default;
-}
-
-.dsh-toolview-fmt-trigger:focus-visible,
-.dsh-toolview-fmt-yaml-button:focus-visible,
-.dsh-toolview-fmt-inspect:focus-visible,
-.dsh-toolview-fmt-close:focus-visible {
+.dsh-toolview-fmt-trigger:focus-visible {
   outline: 2px solid var(--dsw-alias-brand-primary);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
-.dsh-toolview-fmt-chevron {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  margin-top: 2px;
-  color: var(--dsw-alias-label-secondary);
-  transition: transform 120ms ease;
+@media (hover: hover) {
+  .dsh-toolview-fmt-trigger:hover {
+    color: var(--dsw-alias-label-secondary);
+  }
 }
 
-.dsh-toolview-fmt-trigger[aria-expanded="true"] .dsh-toolview-fmt-chevron {
-  transform: rotate(90deg);
-}
-
-.dsh-toolview-fmt-kicker {
-  flex: none;
-  color: var(--dsw-alias-label-secondary);
-  white-space: nowrap;
-}
-
-.dsh-toolview-fmt-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  line-height: 1.65;
-}
-
-.dsh-toolview-fmt-status {
+.dsh-toolview-fmt-leading {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 5px;
-  margin-left: auto;
-  padding-top: 2px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
+  justify-content: center;
+  width: calc(16px + var(--dsh-content-font-delta, 0px));
+  height: calc(16px + var(--dsh-content-font-delta, 0px));
+  margin-right: 6px;
+  color: inherit;
+}
+
+.dsh-toolview-fmt-leading svg {
+  position: absolute;
+  inset: 0;
+  width: calc(14px + var(--dsh-content-font-delta, 0px));
+  height: calc(14px + var(--dsh-content-font-delta, 0px));
+  margin: auto;
+}
+
+.dsh-toolview-fmt-icon-idle,
+.dsh-toolview-fmt-chevron-hover,
+.dsh-toolview-fmt-chevron-open {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+
+.dsh-toolview-fmt-icon-idle {
+  opacity: 1;
+}
+
+.dsh-toolview-fmt-trigger[aria-expanded="true"] .dsh-toolview-fmt-icon-idle,
+.dsh-toolview-fmt-trigger[aria-expanded="true"] .dsh-toolview-fmt-chevron-hover {
+  opacity: 0;
+}
+
+.dsh-toolview-fmt-trigger[aria-expanded="true"] .dsh-toolview-fmt-chevron-open {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .dsh-toolview-fmt-trigger[data-expandable]:hover:not([aria-expanded="true"]) .dsh-toolview-fmt-icon-idle {
+    opacity: 0;
+  }
+
+  .dsh-toolview-fmt-trigger[data-expandable]:hover:not([aria-expanded="true"]) .dsh-toolview-fmt-chevron-hover {
+    opacity: 1;
+  }
+}
+
+.dsh-toolview-fmt-text-content {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.dsh-toolview-fmt-title {
+  flex: none;
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+}
+
+.dsh-toolview-fmt-separator {
+  flex: none;
+  width: 2px;
+  height: 2px;
+  margin: 0 8px;
+  border-radius: 1px;
+  background: var(--dsw-alias-label-caption);
+}
+
+.dsh-toolview-fmt-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.dsh-toolview-fmt-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--dsw-alias-state-idle-primary);
+.dsh-toolview-fmt-summary-error {
+  color: var(--dsw-alias-state-error-primary);
 }
 
-.dsh-toolview-fmt-card[data-state="running"] .dsh-toolview-fmt-dot,
-.dsh-toolview-fmt-card[data-state="preparing"] .dsh-toolview-fmt-dot {
-  background: var(--dsw-alias-brand-primary);
+.dsh-toolview-fmt-summary-stopped {
+  color: var(--dsw-alias-state-warn-label);
 }
 
-.dsh-toolview-fmt-card[data-state="completed"] .dsh-toolview-fmt-dot {
-  background: var(--dsw-alias-state-success-primary);
+.dsh-toolview-fmt-shimmer {
+  background-image: linear-gradient(
+    105deg,
+    var(--dsw-alias-label-tertiary) 0%,
+    var(--dsw-alias-label-tertiary) 40%,
+    var(--dsw-alias-label-shimmer) 50%,
+    var(--dsw-alias-label-tertiary) 60%,
+    var(--dsw-alias-label-tertiary) 100%
+  );
+  background-size: 220% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: dsh-toolview-fmt-shimmer 1.5s steps(48, end) infinite;
 }
 
-.dsh-toolview-fmt-card[data-state="failed"] .dsh-toolview-fmt-dot {
-  background: var(--dsw-alias-state-error-primary);
+@keyframes dsh-toolview-fmt-shimmer {
+  0% { background-position: 110% 0; }
+  66.6667%, 100% { background-position: -110% 0; }
 }
 
-.dsh-toolview-fmt-card[data-state="stopped"] .dsh-toolview-fmt-dot {
-  background: var(--dsw-alias-state-warn-primary);
+.dsh-toolview-fmt-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  user-select: none;
 }
 
-.dsh-toolview-fmt-yaml-button,
-.dsh-toolview-fmt-inspect {
-  flex: none;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 999px;
+.dsh-toolview-fmt-body-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dsh-toolview-fmt-io-card {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 14px;
+  min-width: 0;
+  margin: 4px 0 4px 4px;
+  overflow: hidden;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-markdown-code-block);
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-markdown-code-block-small);
+}
+
+.dsh-toolview-fmt-io-card[data-has-action] {
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+}
+
+.dsh-toolview-fmt-io-section {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+  max-height: 150px;
+  padding: 12px 16px;
+  overflow-y: auto;
+  column-gap: 14px;
+}
+
+.dsh-toolview-fmt-io-section::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: var(--dsw-radius-sm);
+  background-clip: padding-box;
+}
+
+.dsh-toolview-fmt-io-section::-webkit-scrollbar-track {
+  margin: 6px 0;
+}
+
+.dsh-toolview-fmt-io-label {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  color: var(--dsw-alias-label-caption);
+  user-select: none;
+}
+
+.dsh-toolview-fmt-io-text {
+  min-width: 0;
+  color: var(--dsw-alias-label-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dsh-toolview-fmt-io-text[data-error] {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.dsh-toolview-fmt-io-divider {
+  grid-column: 1 / -1;
+  height: 0.5px;
+  background: var(--dsw-alias-border-l2);
+}
+
+.dsh-toolview-fmt-pane-action {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  align-self: start;
+  height: 28px;
+  padding: 4px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm);
   outline: 0;
-  background: transparent;
-  font: inherit;
+  background: var(--dsw-alias-button-floating-fill);
+  color: var(--dsw-alias-label-secondary);
+  font-family: inherit;
   font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.dsh-toolview-fmt-yaml-button {
-  padding: 2px 9px;
-  border-color: var(--dsw-alias-brand-primary);
-  color: var(--dsw-alias-brand-primary);
-  font-weight: 600;
+.dsh-toolview-fmt-pane-action:hover {
+  color: var(--dsw-alias-label-primary);
 }
 
-.dsh-toolview-fmt-yaml-button:hover {
-  background: var(--dsw-alias-bg-layer-2);
+.dsh-toolview-fmt-pane-action:focus-visible,
+.dsh-toolview-fmt-inspect:focus-visible,
+.dsh-toolview-fmt-close:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
 }
 
 .dsh-toolview-fmt-inspect {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 2px 4px;
   padding: 2px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 999px;
+  outline: 0;
+  background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+  user-select: none;
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+
+.dsh-toolview-fmt-card:hover .dsh-toolview-fmt-inspect,
+.dsh-toolview-fmt-inspect:focus-visible {
+  opacity: 1;
 }
 
 .dsh-toolview-fmt-inspect:hover {
+  background: var(--dsw-alias-interactive-bg-hover-solid);
   color: var(--dsw-alias-label-primary);
-  border-color: var(--dsw-alias-border-l2);
 }
 
-.dsh-toolview-fmt-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px 12px 12px;
-  border-top: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-base);
-}
-
-.dsh-toolview-fmt-section {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-
-.dsh-toolview-fmt-section-title {
-  margin: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.dsh-toolview-fmt-raw {
-  max-width: 100%;
-  min-width: 0;
-  margin: 0;
-  padding: 9px 10px;
-  overflow: auto;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 6px;
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-primary);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  line-height: 1.55;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  tab-size: 2;
-}
-
-.dsh-toolview-fmt-notice {
-  margin: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12.5px;
+@media (hover: none) {
+  .dsh-toolview-fmt-inspect {
+    opacity: 1;
+  }
 }
 
 .dsh-toolview-fmt-overlay {
@@ -244,7 +356,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--dsw-alias-label-secondary);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 12px;
 }
 
@@ -269,21 +381,45 @@
 .dsh-toolview-fmt-dialog-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
   min-height: 0;
   padding: 14px 16px 18px;
   overflow: auto;
   background: var(--dsw-alias-bg-base);
 }
 
-@media (max-width: 560px) {
-  .dsh-toolview-fmt-status {
-    margin-left: 0;
-  }
+.dsh-toolview-fmt-yaml {
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-markdown-code-block);
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-markdown-code-block-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+
+.dsh-toolview-fmt-notice {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12.5px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dsh-toolview-fmt-chevron {
+  .dsh-toolview-fmt-shimmer {
+    background: none;
+    color: inherit;
+    animation: none;
+  }
+
+  .dsh-toolview-fmt-icon-idle,
+  .dsh-toolview-fmt-chevron-hover,
+  .dsh-toolview-fmt-chevron-open,
+  .dsh-toolview-fmt-inspect {
     transition: none;
   }
 }

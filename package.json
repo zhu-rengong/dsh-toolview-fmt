@@ -1,8 +1,8 @@
 {
   "name": "dsh-toolview-fmt",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
-  "description": "Adds a YAML preview button and temporary YAML viewer to generic tool cards.",
+  "description": "Adds native-style per-pane YAML preview buttons to generic tool cards.",
   "type": "module",
   "exports": {
     ".": "./index.js",

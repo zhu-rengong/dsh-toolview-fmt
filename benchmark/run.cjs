@@ -4,8 +4,9 @@ const os = require('node:os')
 const { performance } = require('node:perf_hooks')
 const { benchmark } = require('./harness.cjs')
 const { parseJsonAst } = require('../src/json-ast.cjs')
+const { analyzeCall } = require('../src/card-model.cjs')
 const { formatYamlText } = require('../src/yaml-format.cjs')
-const { collectToolCalls, convertSelectedCall } = require('../src/viewer-model.cjs')
+const { collectToolCalls } = require('../src/viewer-model.cjs')
 const methodSourceFixture = require('../test/fixtures/get-method-source.json')
 
 function referencesPayload(count) {
@@ -80,7 +81,8 @@ const cases = [
   ['format large nested array to YAML', () => formatYamlText(largeArray)],
   ['leave plain text unchanged', () => formatYamlText(plainText)],
   ['format method-source result to YAML', () => formatYamlText(JSON.stringify(methodSourceFixture.result))],
-  ['convert selected method-source call', () => convertSelectedCall(methodBlock)],
+  ['analyze method-source input and output panes', () => analyzeCall(methodBlock)],
+  ['format method-source input to YAML', () => formatYamlText(JSON.stringify(methodSourceFixture.arguments))],
   ['collect 100 viewer calls', () => collectToolCalls(viewerData)],
 ]
 

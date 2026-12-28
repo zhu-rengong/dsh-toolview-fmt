@@ -1,21 +1,19 @@
 # Tool YAML preview
 
-This plugin adds a temporary YAML preview for tool calls that use the generic card. It does not replace dedicated built-in or third-party tool cards.
+This plugin adds per-pane YAML preview controls to calls that use DSH's generic card. Dedicated built-in and third-party cards remain unchanged.
 
-## Button placement
+## Row and panes
 
-The plugin observes tool names in the current session and registers a generic-card view for each discovered name with a priority that lets every dedicated tool view win. The button therefore appears only where DSH would otherwise use its generic card, including MCP and custom tools.
+The generic row follows the native presentation: a 24px process row with the tool icon, localized title, separator dot, argument summary, and hover chevron. Running rows use native text shimmer, failed rows use the error color, and stopped rows use the warning color. No outer border or background surrounds the row.
 
-The generic card keeps a simple header with folding, tool name, status, the `YAML` button, and Inspect when the host offers it. Expanded content stays plain: input and output are shown as recorded, without YAML conversion.
+Expanding shows the native-style input and output code surface: a fixed label gutter, code text, independent scrolling up to 150px, and a half-pixel divider. The input JSON is displayed formatted; output is displayed as recorded. Inspect appears under the panes on hover or keyboard focus.
 
-## Preview
+## YAML buttons
 
-Choosing `YAML` opens an in-app dialog over the conversation. The call snapshot is taken at click time and converted once. Only that call's input and every output text block are processed. Whole valid JSON becomes block-style YAML; other text stays unchanged. No configured length limit truncates the content. Closing the dialog with its Close button, Escape, or a backdrop click discards the preview.
+Input and output are evaluated independently. If the entire text of one pane parses as JSON, that pane gets a `YAML` button at its right edge. The button uses the same quiet bordered treatment as native inline open actions. Plain text and mixed or invalid JSON get no button.
 
-The preview shows no online updates; reopen it to convert newer data for a running call.
+Choosing the button opens a temporary dialog for that pane only. JSON validity is checked when the card is expanded; YAML conversion starts only after the click and has no configured content limit. Closing the dialog discards the YAML.
 
-## YAML details
+## Boundaries
 
-Objects become mappings, arrays become sequences, and two-space indentation expresses nesting. Multiline strings use literal blocks to keep source layout. Ambiguous scalars are quoted; keys and strings that YAML could read as another type are protected. JSON number spelling and duplicate-key order are preserved. YAML parsing normalizes CRLF inside literal blocks to LF.
-
-Dedicated views such as files, terminal, images, and user questions remain untouched, as do automatically denied review rows that bypass tool-view dispatch.
+DSH does not expose a button seat inside the existing generic ToolRow. The plugin reproduces that row using public slots, host tokens, and host icon geometry under its own class names. It does not import host UI components or modify session data. Dedicated cards and auto-denied review rows bypass this view entirely.

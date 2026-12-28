@@ -18,17 +18,33 @@ function createPreviewStore(convert, options = {}) {
       pending = null
     }
     const id = ++sequence
-    snapshot = { status: 'loading', id, callId: request.callId, toolName: request.toolName }
+    snapshot = {
+      status: 'loading',
+      id,
+      kind: request.kind,
+      toolName: request.toolName,
+    }
     publish()
-    const block = request.block
+    const text = request.text
     pending = schedule(() => {
       pending = null
       if (snapshot?.id !== id) return
       try {
-        const result = convert(block)
-        snapshot = { status: 'ready', id, callId: request.callId, toolName: request.toolName, result }
+        const result = convert(text)
+        snapshot = {
+          status: 'ready',
+          id,
+          kind: request.kind,
+          toolName: request.toolName,
+          result,
+        }
       } catch {
-        snapshot = { status: 'error', id, callId: request.callId, toolName: request.toolName }
+        snapshot = {
+          status: 'error',
+          id,
+          kind: request.kind,
+          toolName: request.toolName,
+        }
       }
       publish()
     })

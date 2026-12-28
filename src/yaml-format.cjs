@@ -1,12 +1,6 @@
 'use strict'
 
-const { parseJsonAst } = require('./json-ast.cjs')
-
-const UNLIMITED = Object.freeze({
-  maxChars: Infinity,
-  maxDepth: Infinity,
-  maxNodes: Infinity,
-})
+const { parseJsonAst, UNLIMITED_LIMITS } = require('./json-ast.cjs')
 
 const INDENT = '  '
 const PLAIN_KEY = /^[A-Za-z_][A-Za-z0-9_-]*$/
@@ -128,7 +122,7 @@ function yamlFromAst(root) {
 function formatYamlText(text) {
   if (typeof text !== 'string') return text
   try {
-    const parsed = parseJsonAst(text, UNLIMITED)
+    const parsed = parseJsonAst(text, UNLIMITED_LIMITS)
     if (!parsed.ok) return text
     return yamlFromAst(parsed.root)
   } catch (error) {

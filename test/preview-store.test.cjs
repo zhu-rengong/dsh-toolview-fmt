@@ -30,40 +30,40 @@ function manualTasks() {
 test('does not convert when created and converts only after an explicit open', () => {
   const tasks = manualTasks()
   let conversions = 0
-  const store = createPreviewStore(block => {
+  const store = createPreviewStore(text => {
     conversions += 1
-    return { input: { text: `input:${block}` }, output: { text: 'output' } }
+    return `input:${text}`
   }, tasks)
   assert.equal(store.getSnapshot(), null)
   assert.equal(conversions, 0)
-  store.open({ callId: 'one', toolName: 'tool', block: 'payload' })
+  store.open({ kind: 'input', toolName: 'tool', text: 'payload' })
   assert.equal(store.getSnapshot().status, 'loading')
   assert.equal(conversions, 0)
   tasks.run(1)
   assert.equal(store.getSnapshot().status, 'ready')
-  assert.equal(store.getSnapshot().result.input.text, 'input:payload')
+  assert.equal(store.getSnapshot().result, 'input:payload')
   assert.equal(conversions, 1)
 })
 
 test('switching replaces the previous pending conversion and close discards it', () => {
   const tasks = manualTasks()
   const converted = []
-  const store = createPreviewStore(block => {
-    converted.push(block)
-    return { block }
+  const store = createPreviewStore(text => {
+    converted.push(text)
+    return text
   }, tasks)
   let notifications = 0
   const unsubscribe = store.subscribe(() => { notifications += 1 })
 
-  store.open({ callId: 'one', toolName: 'tool', block: 'first' })
-  store.open({ callId: 'two', toolName: 'tool', block: 'second' })
+  store.open({ kind: 'input', toolName: 'tool', text: 'first' })
+  store.open({ kind: 'output', toolName: 'tool', text: 'second' })
   assert.equal(tasks.count(), 1)
   tasks.run(1)
   tasks.run(2)
   assert.deepEqual(converted, ['second'])
-  assert.equal(store.getSnapshot().callId, 'two')
+  assert.equal(store.getSnapshot().kind, 'output')
 
-  store.open({ callId: 'three', toolName: 'tool', block: 'third' })
+  store.open({ kind: 'input', toolName: 'tool', text: 'third' })
   store.close()
   assert.equal(store.getSnapshot(), null)
   assert.equal(tasks.count(), 0)
@@ -75,12 +75,12 @@ test('switching replaces the previous pending conversion and close discards it',
 test('reports conversion failure without leaving stale content', () => {
   const tasks = manualTasks()
   const store = createPreviewStore(() => { throw new Error('failed') }, tasks)
-  store.open({ callId: 'one', toolName: 'tool', block: {} })
+  store.open({ kind: 'input', toolName: 'tool', text: 'payload' })
   tasks.run(1)
   assert.deepEqual(store.getSnapshot(), {
     status: 'error',
     id: 1,
-    callId: 'one',
+    kind: 'input',
     toolName: 'tool',
   })
 })

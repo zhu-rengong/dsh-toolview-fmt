@@ -2,7 +2,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { collectToolCalls, convertSelectedCall } = require('../src/viewer-model.cjs')
+const { callState, collectToolCalls, readCallRaw } = require('../src/viewer-model.cjs')
 
 function snapshotOf(entries) {
   return {
@@ -15,13 +15,13 @@ function callNode(root) {
   return { kind: 'tool-call', data: { root } }
 }
 
-test('collects only lightweight metadata without converting any invocation', () => {
+test('collects lightweight metadata and call state without parsing payloads', () => {
   const root = {
     kind: 'tool-result',
     callId: 'root-1',
     name: 'some_custom_tool',
     call: { name: 'some_custom_tool', argsRaw: '{"symbol":"A.B"}' },
-    content: [{ type: 'text', text: '{"items":[{"file":"A.cs","line":12}],"total":1}' }],
+    content: [{ type: 'text', text: '{"items":[{"file":"A.cs"}],"total":1}' }],
     isError: false,
     subCalls: [{
       phase: 'start',
@@ -55,42 +55,17 @@ test('collects only lightweight metadata without converting any invocation', () 
   assert.equal(calls[0].input, undefined)
   assert.equal(calls[0].output, undefined)
   assert.equal(calls[0].source, root)
+  assert.equal(callState(root), 'completed')
+  assert.equal(callState(root.subCalls[0]), 'running')
   assert.deepEqual(root, before)
 })
 
-test('converts only the selected call input and output independently', () => {
-  const root = {
-    kind: 'tool-result',
-    callId: 'root-1',
-    name: 'some_custom_tool',
-    call: { name: 'some_custom_tool', argsRaw: '{"symbol":"A.B","flags":["x","y"]}' },
-    content: [{ type: 'text', text: 'plain output' }],
-    isError: false,
-    subCalls: [{
-      phase: 'start',
-      callId: 'child-1',
-      name: 'child_tool',
-      argsRaw: '{"x":1}',
-      subCalls: [],
-    }],
-  }
-  const calls = collectToolCalls(snapshotOf([['one', callNode(root)]]))
-  const converted = convertSelectedCall(calls[0].source)
-  assert.equal(converted.input.text, 'symbol: A.B\nflags:\n  - x\n  - "y"')
-  assert.equal(converted.output.text, 'plain output')
-
-  const running = convertSelectedCall(calls[1].source)
-  assert.equal(running.input.text, 'x: 1')
-  assert.equal(running.output.availability, 'pending')
-  assert.equal(running.output.text, null)
-})
-
-test('separates valid JSON output blocks from plain text and non-text blocks', () => {
+test('reads raw pane text without YAML conversion', () => {
   const block = {
     kind: 'tool-result',
     callId: 'one',
     name: 'tool',
-    call: { name: 'tool', argsRaw: '{"unterminated":' },
+    call: { name: 'tool', argsRaw: '{"symbol":"A.B"}' },
     content: [
       { type: 'text', text: '{"valid":[1,2]}' },
       { type: 'text', text: 'plain note' },
@@ -99,14 +74,18 @@ test('separates valid JSON output blocks from plain text and non-text blocks', (
     isError: false,
     subCalls: [],
   }
-  const result = convertSelectedCall(block)
-  assert.equal(result.input.text, '{"unterminated":')
-  assert.equal(result.output.text, 'valid:\n  - 1\n  - 2\n\nplain note')
-  assert.deepEqual(result.output.otherTypes, ['image'])
-  assert.equal(JSON.stringify(result).includes('ignored'), false)
+  const raw = readCallRaw(block)
+  assert.deepEqual(raw.input, { availability: 'recorded', raw: '{"symbol":"A.B"}' })
+  assert.deepEqual(raw.output, {
+    availability: 'recorded',
+    texts: ['{"valid":[1,2]}', 'plain note'],
+    text: '{"valid":[1,2]}\nplain note',
+    otherTypes: ['image'],
+  })
+  assert.equal(JSON.stringify(raw).includes('ignored'), false)
 })
 
-test('maps lifecycle states without parsing content', () => {
+test('maps lifecycle states and empty content', () => {
   const base = { callId: 'call', name: 'tool', subCalls: [] }
   const states = [
     [{ ...base, phase: 'preparing' }, 'preparing'],
@@ -121,4 +100,5 @@ test('maps lifecycle states without parsing content', () => {
     assert.equal(calls[0].state, expected)
   }
   assert.deepEqual(collectToolCalls(null), [])
+  assert.equal(readCallRaw(states[2][0]).output.availability, 'empty')
 })

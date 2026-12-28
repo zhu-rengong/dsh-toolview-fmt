@@ -2,135 +2,218 @@
 
 const React = require('react')
 const { createPreviewStore } = require('./preview-store.cjs')
-const { callState, collectToolCalls, convertSelectedCall, readCallRaw } = require('./viewer-model.cjs')
+const { analyzeCall, callSummary, variantFor } = require('./card-model.cjs')
+const { callState, collectToolCalls, readCallRaw } = require('./viewer-model.cjs')
+const { formatYamlText } = require('./yaml-format.cjs')
 const dictionaries = require('./locale-data.cjs')
 const cssText = require('./client.css.cjs')
 
 const NS = 'dsh-toolview-fmt'
 const h = React.createElement
-const previewStore = createPreviewStore(convertSelectedCall)
+const previewStore = createPreviewStore(formatYamlText)
 
-function unavailableText(kind, availability, t) {
-  if (kind === 'input') return t(availability === 'pending' ? 'inputPending' : 'inputUnavailable')
-  if (availability === 'pending') return t('outputPending')
-  if (availability === 'unavailable') return t('outputUnavailable')
-  return t('outputEmpty')
+function paths(items) {
+  return items.map((item, index) => h('path', { ...item, key: index }))
 }
 
-function Chevron() {
+function SvgIcon({ viewBox = '0 0 16 16', children }) {
   return h('svg', {
-    className: 'dsh-toolview-fmt-chevron',
-    viewBox: '0 0 12 12',
-    'aria-hidden': 'true',
-    focusable: 'false',
-  }, h('path', {
-    d: 'M4 2.5 7.5 6 4 9.5',
+    viewBox,
     fill: 'none',
     stroke: 'currentColor',
-    strokeWidth: '1.5',
-    strokeLinecap: 'round',
-    strokeLinejoin: 'round',
-  }))
+    strokeWidth: 1,
+    'aria-hidden': 'true',
+    focusable: 'false',
+  }, children)
 }
 
-function InputValue({ input, t }) {
-  if (input.availability !== 'recorded') {
-    return h('p', { className: 'dsh-toolview-fmt-notice' }, unavailableText('input', input.availability, t))
-  }
-  return h('pre', { className: 'dsh-toolview-fmt-raw', 'aria-label': t('input') }, input.text)
+function ChevronDown() {
+  return h(SvgIcon, { viewBox: '1 1 14 14' }, paths([{
+    d: 'M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6',
+    stroke: 'currentColor',
+  }]))
 }
 
-function OutputValue({ output, t }) {
-  if (output.availability !== 'recorded') {
-    return h('p', { className: 'dsh-toolview-fmt-notice' }, unavailableText('output', output.availability, t))
-  }
-  const parts = []
-  if (output.text !== '') {
-    parts.push(h('pre', {
-      key: 'text',
-      className: 'dsh-toolview-fmt-raw',
-      'aria-label': t('output'),
-    }, output.text))
-  }
-  for (const [index, type] of output.otherTypes.entries()) {
-    parts.push(h('p', { key: `non-text:${index}`, className: 'dsh-toolview-fmt-notice' },
-      t('nonTextContent', { type })))
-  }
-  if (parts.length === 0) {
-    return h('p', { className: 'dsh-toolview-fmt-notice' }, t('outputEmpty'))
-  }
-  return parts
+function ChevronUp() {
+  return h(SvgIcon, { viewBox: '1 1 14 14' }, paths([{
+    d: 'M12 10L8.70711 6.70711C8.31658 6.31658 7.68342 6.31658 7.29289 6.70711L4 10',
+    stroke: 'currentColor',
+  }]))
 }
 
-function inlineDisplay(raw) {
-  return {
-    input: { availability: raw.input.availability, text: raw.input.raw },
-    output: {
-      availability: raw.output.availability,
-      text: raw.output.text,
-      otherTypes: raw.output.otherTypes,
-    },
-  }
+function SparkleIcon() {
+  return h(SvgIcon, null, paths([
+    { d: 'M5.875 3C5.875 6.33333 7.54167 8 10.875 8C7.54167 8 5.875 9.66667 5.875 13C5.875 9.66667 4.20833 8 0.875 8C4.20833 8 5.875 6.33333 5.875 3Z', stroke: 'currentColor' },
+    { d: 'M12.375 1.55823C12.375 3.39156 13.2917 4.30823 15.125 4.30823C13.2917 4.30823 12.375 5.22489 12.375 7.05823C12.375 5.22489 11.4583 4.30823 9.625 4.30823C11.4583 4.30823 12.375 3.39156 12.375 1.55823Z', stroke: 'currentColor' },
+    { d: 'M12.375 10.4418C12.375 11.7751 13.0417 12.4418 14.375 12.4418C13.0417 12.4418 12.375 13.1084 12.375 14.4418C12.375 13.1084 11.7083 12.4418 10.375 12.4418C11.7083 12.4418 12.375 11.7751 12.375 10.4418Z', stroke: 'currentColor' },
+  ]))
+}
+
+function ApiIcon() {
+  return h(SvgIcon, null, paths([
+    { d: 'M2 3L7 8L2 13', stroke: 'currentColor' },
+    { d: 'M9 13H14', stroke: 'currentColor' },
+  ]))
+}
+
+function BrowseIcon() {
+  return h(SvgIcon, null, paths([
+    { d: 'M4.9375 5.90295H11.0625', stroke: 'currentColor' },
+    { d: 'M4.9375 9.02991H8.27841', stroke: 'currentColor' },
+    { d: 'M12.5 1.32617C13.3039 1.32617 14 1.95171 14 2.77637V13.2246C13.9996 14.0489 13.3036 14.6738 12.5 14.6738H3.5C2.69637 14.6738 2.00042 14.0489 2 13.2246V2.77637C2 1.95171 2.69613 1.32617 3.5 1.32617H12.5ZM3.5 2.32617C3.1993 2.32617 3 2.55186 3 2.77637V13.2246C3.00044 13.4489 3.19963 13.6738 3.5 13.6738H12.5C12.8004 13.6738 12.9996 13.4489 13 13.2246V2.77637C13 2.55186 12.8007 2.32617 12.5 2.32617H3.5Z', fill: 'currentColor', stroke: 'none' },
+  ]))
+}
+
+function EditIcon() {
+  return h(SvgIcon, null, paths([
+    { d: 'M8.85596 2.19971H4.19971C3.09514 2.19971 2.19971 3.09514 2.19971 4.19971V11.8003C2.19971 12.9049 3.09514 13.8003 4.19971 13.8003H11.8003C12.9049 13.8003 13.8003 12.9049 13.8003 11.8003V7.89893', stroke: 'currentColor' },
+    { d: 'M7.7849 8.23878L13.888 2.13574', stroke: 'currentColor' },
+  ]))
+}
+
+function SearchIcon() {
+  return h(SvgIcon, null, paths([
+    { d: 'M6.58727 11.8586C9.55061 11.8586 11.9529 9.45637 11.9529 6.49304C11.9529 3.5297 9.55061 1.12744 6.58727 1.12744C3.62394 1.12744 1.22168 3.5297 1.22168 6.49304C1.22168 9.45637 3.62394 11.8586 6.58727 11.8586Z', stroke: 'currentColor' },
+    { d: 'M10.2991 10.3933L14.7783 14.8725', stroke: 'currentColor' },
+  ]))
+}
+
+function CodeIcon() {
+  return h(SvgIcon, null, paths([
+    { d: 'M6.27612 1.5L4.52612 14.5', stroke: 'currentColor' },
+    { d: 'M11.4739 1.5L9.72388 14.5', stroke: 'currentColor' },
+    { d: 'M2.39868 5.5H14.0681', stroke: 'currentColor' },
+    { d: 'M1.93188 10.5H13.6013', stroke: 'currentColor' },
+  ]))
+}
+
+function VariantIcon({ variant }) {
+  if (variant === 'bash') return h(ApiIcon)
+  if (variant === 'read') return h(BrowseIcon)
+  if (variant === 'search') return h(SearchIcon)
+  if (variant === 'write' || variant === 'edit') return h(EditIcon)
+  if (variant === 'code') return h(CodeIcon)
+  return h(SparkleIcon)
 }
 
 function ToolCard(props) {
   const t = props.t
   const { expanded, toggle } = props.useDisclosure()
-  const raw = React.useMemo(() => inlineDisplay(readCallRaw(props.block)), [props.block])
+  const raw = React.useMemo(() => readCallRaw(props.block), [props.block])
   const state = callState(props.block)
-  const expandable = props.phase !== 'preparing'
+  const summary = React.useMemo(() => callSummary(props.toolName, props.block), [props.toolName, props.block])
+  const expandable = (raw.input.availability === 'recorded' && raw.input.raw !== '')
+    || (raw.output.availability === 'recorded' && raw.output.text !== '')
   const open = expanded && expandable
+  const panes = React.useMemo(
+    () => open ? analyzeCall(props.block) : null,
+    [open, props.block])
+  const running = state === 'running' || state === 'preparing'
   const bodyId = `dsh-toolview-fmt-body-${props.callId}`
-  const triggerContent = [
-    expandable ? h(Chevron, { key: 'chevron' }) : null,
-    h('span', { className: 'dsh-toolview-fmt-kicker', key: 'kicker' }, t('toolCall')),
-    h('span', { className: 'dsh-toolview-fmt-name', key: 'name' }, props.toolName),
-    h('span', { className: 'dsh-toolview-fmt-status', key: 'status' },
-      h('span', { className: 'dsh-toolview-fmt-dot', 'aria-hidden': 'true' }),
-      t(state)),
+  const hasInput = panes !== null && panes.input.text !== null
+  const hasOutput = panes !== null && panes.output.text !== null && panes.output.text !== ''
+  const hasAction = (hasInput && panes.input.canYaml) || (hasOutput && panes.output.canYaml)
+  const status = state === 'completed' ? '' : t(state)
+
+  function openPreview(kind, pane) {
+    previewStore.open({ kind, toolName: props.toolName, text: pane.yamlText })
+  }
+
+  const headerContent = [
+    h('span', { className: 'dsh-toolview-fmt-leading', key: 'leading' },
+      h('span', { className: 'dsh-toolview-fmt-icon-idle' }, h(VariantIcon, { variant: variantFor(props.toolName) })),
+      h('span', { className: 'dsh-toolview-fmt-chevron-hover' }, h(ChevronDown)),
+      h('span', { className: 'dsh-toolview-fmt-chevron-open' }, h(ChevronUp))),
+    h('span', { className: 'dsh-toolview-fmt-text-content', key: 'content' },
+      h('span', {
+        className: `dsh-toolview-fmt-title${running ? ' dsh-toolview-fmt-shimmer' : ''}`,
+      }, t('toolCall')),
+      summary === ''
+        ? null
+        : h(React.Fragment, null,
+          h('span', { className: 'dsh-toolview-fmt-separator', 'aria-hidden': 'true' }),
+          h('span', {
+            className: [
+              'dsh-toolview-fmt-summary',
+              running ? 'dsh-toolview-fmt-shimmer' : '',
+              state === 'failed' ? 'dsh-toolview-fmt-summary-error' : '',
+              state === 'stopped' ? 'dsh-toolview-fmt-summary-stopped' : '',
+            ].filter(Boolean).join(' '),
+          }, summary))),
   ]
-  const trigger = expandable
+  const header = expandable
     ? h('button', {
       type: 'button',
       className: 'dsh-toolview-fmt-trigger',
+      'data-expandable': true,
       'aria-expanded': open,
       'aria-controls': bodyId,
       onClick: toggle,
-    }, triggerContent)
-    : h('div', { className: 'dsh-toolview-fmt-trigger dsh-toolview-fmt-trigger-static' }, triggerContent)
+    }, headerContent)
+    : h('div', { className: 'dsh-toolview-fmt-trigger' }, headerContent)
 
-  function openPreview() {
-    previewStore.open({ callId: props.callId, toolName: props.toolName, block: props.block })
-  }
-
-  const body = open
-    ? h('div', { className: 'dsh-toolview-fmt-body', id: bodyId },
-      h('section', { className: 'dsh-toolview-fmt-section' },
-        h('h4', { className: 'dsh-toolview-fmt-section-title' }, t('input')),
-        h(InputValue, { input: raw.input, t })),
-      h('section', { className: 'dsh-toolview-fmt-section' },
-        h('h4', { className: 'dsh-toolview-fmt-section-title' }, t('output')),
-        h(OutputValue, { output: raw.output, t })))
-    : null
-
-  return h('section', { className: 'dsh-toolview-fmt-card', 'data-state': state },
-    h('div', { className: 'dsh-toolview-fmt-header' },
-      trigger,
-      h('button', {
-        type: 'button',
-        className: 'dsh-toolview-fmt-yaml-button',
-        title: t('viewYamlTitle'),
-        'aria-label': t('viewYamlFor', { name: props.toolName }),
-        onClick: openPreview,
-      }, t('viewYaml')),
+  let body = null
+  if (open) {
+    const card = hasInput || hasOutput
+      ? h('div', {
+        className: 'dsh-toolview-fmt-io-card',
+        'data-has-action': hasAction || undefined,
+      },
+      hasInput
+        ? h('div', { className: 'dsh-toolview-fmt-io-section', 'data-pane': 'input' },
+          h('span', { className: 'dsh-toolview-fmt-io-label' }, t('input')),
+          h('span', { className: 'dsh-toolview-fmt-io-text' }, panes.input.text),
+          panes.input.canYaml
+            ? h('button', {
+              type: 'button',
+              className: 'dsh-toolview-fmt-pane-action',
+              title: t('viewYamlTitle'),
+              'aria-label': t('openInputYaml', { name: props.toolName }),
+              onClick: () => openPreview('input', panes.input),
+            }, t('viewYaml'))
+            : null)
+        : null,
+      hasInput && hasOutput
+        ? h('span', { className: 'dsh-toolview-fmt-io-divider', 'aria-hidden': 'true' })
+        : null,
+      hasOutput
+        ? h('div', { className: 'dsh-toolview-fmt-io-section', 'data-pane': 'output' },
+          h('span', { className: 'dsh-toolview-fmt-io-label' }, t('output')),
+          h('span', {
+            className: 'dsh-toolview-fmt-io-text',
+            'data-error': state === 'failed' || undefined,
+          }, panes.output.text),
+          panes.output.canYaml
+            ? h('button', {
+              type: 'button',
+              className: 'dsh-toolview-fmt-pane-action',
+              title: t('viewYamlTitle'),
+              'aria-label': t('openOutputYaml', { name: props.toolName }),
+              onClick: () => openPreview('output', panes.output),
+            }, t('viewYaml'))
+            : null)
+        : null)
+      : null
+    body = h('div', { className: 'dsh-toolview-fmt-body-wrap', id: bodyId },
+      card,
       props.inspect === undefined
         ? null
         : h('button', {
           type: 'button',
           className: 'dsh-toolview-fmt-inspect',
           onClick: props.inspect,
-        }, t('inspect'))),
-    body)
+        }, t('inspect')))
+  }
+
+  return h('div', {
+    className: 'dsh-toolview-fmt-card',
+    'data-state': state,
+    'data-tool': props.toolName,
+    'data-inspect-scope': '',
+  },
+  status === '' ? null : h('span', { className: 'dsh-toolview-fmt-visually-hidden' }, status),
+  header,
+  body)
 }
 
 function createNameObserver(discover) {
@@ -170,20 +253,17 @@ function PreviewOverlay({ t }) {
 
   if (preview === null) return null
   const toolName = preview.toolName === '' ? t('unnamedTool') : preview.toolName
+  const direction = t(preview.kind === 'input' ? 'inputYaml' : 'outputYaml')
   let content
   if (preview.status === 'loading') {
     content = h('p', { className: 'dsh-toolview-fmt-notice' }, t('converting'))
   } else if (preview.status === 'error') {
     content = h('p', { className: 'dsh-toolview-fmt-notice' }, t('previewError'))
   } else {
-    content = [
-      h('section', { className: 'dsh-toolview-fmt-section', key: 'input' },
-        h('h4', { className: 'dsh-toolview-fmt-section-title' }, t('input')),
-        h(InputValue, { input: preview.result.input, t })),
-      h('section', { className: 'dsh-toolview-fmt-section', key: 'output' },
-        h('h4', { className: 'dsh-toolview-fmt-section-title' }, t('output')),
-        h(OutputValue, { output: preview.result.output, t })),
-    ]
+    content = h('pre', {
+      className: 'dsh-toolview-fmt-yaml',
+      'aria-label': direction,
+    }, preview.result)
   }
 
   return h('div', {
@@ -198,8 +278,7 @@ function PreviewOverlay({ t }) {
     'aria-labelledby': 'dsh-toolview-fmt-preview-title',
   },
   h('header', { className: 'dsh-toolview-fmt-dialog-head' },
-    h('h2', { id: 'dsh-toolview-fmt-preview-title', className: 'dsh-toolview-fmt-dialog-title' },
-      t('yamlPreview')),
+    h('h2', { id: 'dsh-toolview-fmt-preview-title', className: 'dsh-toolview-fmt-dialog-title' }, direction),
     h('span', { className: 'dsh-toolview-fmt-dialog-tool' }, toolName),
     h('button', {
       type: 'button',

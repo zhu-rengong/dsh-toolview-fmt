@@ -1,6 +1,14 @@
 'use strict'
 
-const { formatYamlText } = require('./yaml-format.cjs')
+function joinResultText(parts) {
+  let text = ''
+  for (let index = 0; index < parts.length; index += 1) {
+    const part = parts[index]
+    if (index > 0 && text !== '' && !text.endsWith('\n')) text += '\n'
+    text += part
+  }
+  return text
+}
 
 function phaseOf(block) {
   return block !== null && typeof block === 'object' && 'kind' in block ? 'result' : block.phase
@@ -93,7 +101,7 @@ function readCallRaw(block) {
       if (item.kind === 'other') otherTypes.push(item.contentType)
       else texts.push(item.raw)
     }
-    outputText = texts.join('\n\n')
+    outputText = joinResultText(texts)
   }
   return {
     input: {
@@ -109,25 +117,8 @@ function readCallRaw(block) {
   }
 }
 
-function convertSelectedCall(block) {
-  const raw = readCallRaw(block)
-  return {
-    input: {
-      availability: raw.input.availability,
-      text: raw.input.availability === 'recorded' ? formatYamlText(raw.input.raw) : null,
-    },
-    output: {
-      availability: raw.output.availability,
-      text: raw.output.availability === 'recorded'
-        ? raw.output.texts.map(text => formatYamlText(text)).join('\n\n')
-        : null,
-      otherTypes: raw.output.otherTypes,
-    },
-  }
-}
-
 function callState(block) {
   return stateOf(phaseOf(block), block)
 }
 
-module.exports = { callState, collectToolCalls, convertSelectedCall, readCallRaw }
+module.exports = { callState, collectToolCalls, readCallRaw }

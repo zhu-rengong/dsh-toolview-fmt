@@ -77,3 +77,18 @@ Same environment and harness. The button adds discovery and preview scheduling, 
 | collect 100 viewer calls | 8,311 | 120,329 |
 
 Discovery remains metadata-only. Conversion begins only after a preview opens.
+
+## Native per-pane controls 0.7.0
+
+Measured with the same machine, Node version, and harness:
+
+| Case | ns/op | ops/s |
+| --- | ---: | ---: |
+| format reference result to YAML | 476,452 | 2,099 |
+| format large nested array to YAML | 7,995,139 | 125 |
+| format method-source result to YAML | 99,546 | 10,046 |
+| analyze method-source input and output panes | 31,412 | 31,835 |
+| format method-source input to YAML | 5,508 | 181,548 |
+| collect 100 viewer calls | 8,316 | 120,245 |
+
+Expanded cards validate their two panes once to decide whether to show the native-style YAML buttons. YAML formatting still runs only after a specific pane is clicked.

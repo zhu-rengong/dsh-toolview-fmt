@@ -6,6 +6,12 @@ const DEFAULT_LIMITS = Object.freeze({
   maxNodes: 50_000,
 })
 
+const UNLIMITED_LIMITS = Object.freeze({
+  maxChars: Infinity,
+  maxDepth: Infinity,
+  maxNodes: Infinity,
+})
+
 const NUMBER_PATTERN = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y
 
 class ParseFailure extends Error {
@@ -178,4 +184,4 @@ function parseJsonAst(text, limits) {
   }
 }
 
-module.exports = { DEFAULT_LIMITS, parseJsonAst }
+module.exports = { DEFAULT_LIMITS, UNLIMITED_LIMITS, parseJsonAst }

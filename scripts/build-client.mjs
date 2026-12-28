@@ -19,6 +19,7 @@ for (const key of englishKeys) {
 }
 
 const sourceFiles = [
+  'card-model.cjs',
   'client.cjs',
   'json-ast.cjs',
   'preview-store.cjs',

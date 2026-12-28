@@ -1,19 +1,18 @@
 # dsh-toolview-fmt
 
-`dsh-toolview-fmt` adds a compact `YAML` button to generic tool cards. Clicking it converts that call's JSON input and output to YAML in a temporary preview dialog. Dedicated tool cards are not replaced.
+`dsh-toolview-fmt` adds YAML previews to generic tool cards while keeping dedicated cards untouched. The generic row follows DSH's native process-row and IN/OUT presentation.
 
 ## Behavior
 
-- The button appears on cards that would otherwise use DSH's generic tool presentation: MCP tools, custom tools, and built-in tools without a dedicated view.
-- Built-in and third-party dedicated tool views continue to render themselves. The plugin's generic view has a higher numeric priority, so any dedicated view wins.
-- Tool names are discovered from the current session. There is no fixed list; newly encountered generic tools get the same button automatically.
-- The generic card supports folding, its existing Inspect action when available, and plain input and output. The `YAML` button always sits in the card header and does not toggle the card.
-- Clicking `YAML` opens an in-app modal preview for exactly that call. Nothing is converted until the click, conversion runs once for that call, and closing the dialog discards the result.
-- Each input and each output text block is checked independently. Whole-text valid JSON becomes YAML. Plain text, invalid JSON, mixed text, and non-text content are not forced into YAML.
-- There is no configured character, node, output-length, or preview limit. Upstream tools can still truncate their own results.
-- The existing right-sidebar Tool YAML tab is removed completely.
+- The plugin only presents tools that have no dedicated built-in or third-party card. It discovers tool names from the current session and registers its view with a priority that lets every dedicated view win.
+- The collapsed row uses the native 24px layout: tool icon, localized title, separator, single-line argument summary, hover chevron, and running shimmer. There is no outer card border or background.
+- Expanding shows the native IN/OUT grid with independent scrolling, input JSON formatting, plain recorded output, error coloring, and hover-revealed Inspect.
+- Each pane checks its complete text independently. Only a pane that is one valid JSON document gets a native-style `YAML` button at its right edge.
+- The input button previews only the input as YAML. The output button previews only the output as YAML. Plain text, invalid JSON, and mixed JSON/text have no button.
+- YAML conversion starts only after a button is clicked and has no configured length, node, or output limit. Closing the preview discards it.
+- Output with multiple text blocks is judged as the whole displayed output, not block by block.
 
-The card remains a generic presentation, not a clone of every host-specific summary. Dedicated views are unchanged because this plugin never handles them.
+The generic row is reproduced by the plugin from host design tokens and geometry because DSH exposes no hook to insert a button into its existing ToolRow. No host components are imported and dedicated cards are never replaced.
 
 ## Install
 
@@ -21,7 +20,7 @@ Run `npm run build`, then choose **Plugins → Add plugin** in DSH and provide t
 
 ## Use
 
-Open a tool call that uses the generic card. Choose `YAML` in its header to open the temporary preview. Press `Escape`, choose **Close**, or click outside the dialog to dismiss it. The label follows the active interface language.
+Expand a call that uses the generic card. Choose `YAML` on the right of the input or output pane to open the temporary preview for that pane alone. Press `Escape`, choose **Close**, or click outside the dialog to dismiss it. Labels follow the active interface language.
 
 ## Development
 

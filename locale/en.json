@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Tool YAML preview",
-    "description": "Adds a YAML button to generic tool cards that converts the selected call to YAML in a temporary preview, without changing dedicated cards.",
+    "description": "Adds native-style YAML buttons beside JSON input or output panes in generic tool cards, with one-pane previews and no changes to dedicated cards.",
     "detail": "docs/DETAIL.md"
   }
 }
