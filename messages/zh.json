@@ -1,7 +1,10 @@
 {
   "toolCall": "工具调用",
-  "viewYaml": "YAML",
-  "viewYamlTitle": "打开 YAML 预览",
+  "displayMode": "显示方式",
+  "modeFormatted": "格式化",
+  "modeRaw": "原文",
+  "modeYaml": "YAML",
+  "viewYamlTitle": "预览 YAML",
   "openInputYaml": "打开 {name} 的输入 YAML 预览",
   "openOutputYaml": "打开 {name} 的输出 YAML 预览",
   "inspect": "检查",

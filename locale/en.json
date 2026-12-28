@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Tool YAML preview",
-    "description": "Adds native-style YAML buttons beside JSON input or output panes in generic tool cards, with one-pane previews and no changes to dedicated cards.",
+    "description": "Adds a native-style pretty, raw, and YAML selector plus one-pane YAML preview to generic tool cards without changing dedicated cards.",
     "detail": "docs/DETAIL.md"
   }
 }

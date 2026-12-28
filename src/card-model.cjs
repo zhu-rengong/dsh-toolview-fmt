@@ -101,33 +101,42 @@ function analyzeCall(block) {
   const raw = readCallRaw(block)
   const input = {
     availability: raw.input.availability,
-    text: null,
+    rawText: null,
     canYaml: false,
     yamlText: null,
+    tree: null,
   }
   if (raw.input.availability === 'recorded' && raw.input.raw !== '') {
     const parsed = parseJsonAst(raw.input.raw, UNLIMITED_LIMITS)
     if (parsed.ok) {
-      input.text = prettyValue(parsed.root, 0)
+      input.rawText = raw.input.raw
+      input.tree = parsed.root
       input.yamlText = raw.input.raw
       input.canYaml = true
     } else {
-      input.text = raw.input.raw
+      input.rawText = raw.input.raw
     }
   }
   const output = {
     availability: raw.output.availability,
-    text: raw.output.availability === 'recorded' ? raw.output.text : null,
+    rawText: raw.output.availability === 'recorded' ? raw.output.text : null,
     canYaml: false,
     yamlText: null,
+    tree: null,
   }
-  if (output.text !== null && output.text !== '') {
-    if (parseJsonAst(output.text, UNLIMITED_LIMITS).ok) {
+  if (output.rawText !== null && output.rawText !== '') {
+    const parsed = parseJsonAst(output.rawText, UNLIMITED_LIMITS)
+    if (parsed.ok) {
       output.canYaml = true
-      output.yamlText = output.text
+      output.yamlText = output.rawText
+      output.tree = parsed.root
     }
   }
   return { input, output }
 }
 
-module.exports = { analyzeCall, callSummary, variantFor }
+function prettyJson(root) {
+  return prettyValue(root, 0)
+}
+
+module.exports = { analyzeCall, callSummary, prettyJson, variantFor }

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "工具 YAML 预览",
-    "description": "在通用工具卡中只为 JSON 格式的输入或输出栏添加原生风格的 YAML 按钮，点击后仅预览对应栏，不改动专用卡片。",
+    "description": "在通用工具卡中为 JSON 输入或输出栏添加原生风格的格式化、原文、YAML 三态选择和单栏 YAML 预览，不改动专用卡片。",
     "detail": "docs/DETAIL.md"
   }
 }

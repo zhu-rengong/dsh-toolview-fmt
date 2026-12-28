@@ -1,18 +1,20 @@
 # dsh-toolview-fmt
 
-`dsh-toolview-fmt` adds YAML previews to generic tool cards while keeping dedicated cards untouched. The generic row follows DSH's native process-row and IN/OUT presentation.
+`dsh-toolview-fmt` adds native-style display controls to generic tool cards while leaving dedicated cards untouched. Each JSON input or output pane gets a three-state display selector and a separate YAML preview button.
 
 ## Behavior
 
 - The plugin only presents tools that have no dedicated built-in or third-party card. It discovers tool names from the current session and registers its view with a priority that lets every dedicated view win.
 - The collapsed row uses the native 24px layout: tool icon, localized title, separator, single-line argument summary, hover chevron, and running shimmer. There is no outer card border or background.
-- Expanding shows the native IN/OUT grid with independent scrolling, input JSON formatting, plain recorded output, error coloring, and hover-revealed Inspect.
-- Each pane checks its complete text independently. Only a pane that is one valid JSON document gets a native-style `YAML` button at its right edge.
-- The input button previews only the input as YAML. The output button previews only the output as YAML. Plain text, invalid JSON, and mixed JSON/text have no button.
-- YAML conversion starts only after a button is clicked and has no configured length, node, or output limit. Closing the preview discards it.
-- Output with multiple text blocks is judged as the whole displayed output, not block by block.
+- Expanding shows the native IN/OUT grid with independent scrolling, error coloring, and hover-revealed Inspect.
+- Each pane is checked independently. Only a pane that is one valid JSON document gets controls: a three-state selector with `Pretty`, `Raw`, and `YAML`, plus an icon button that opens the YAML preview.
+- `Raw` is selected by default. `Pretty` shows indented JSON, `Raw` shows the recorded text, and `YAML` shows that pane inline as YAML.
+- The preview icon always opens the full YAML for that pane alone. It does not change the selected inline mode.
+- Plain text, invalid JSON, and mixed JSON/text keep their original presentation and have no controls. Multiple output text blocks are judged as the whole displayed output.
+- JSON formatting and YAML conversion happen only after the relevant mode is chosen or the preview is opened. There is no configured length, node, or output limit. Closing the preview discards it.
+- Each pane keeps its mode through collapse, re-expand, and scrolling. State resets when the card unmounts or the page reloads.
 
-The generic row is reproduced by the plugin from host design tokens and geometry because DSH exposes no hook to insert a button into its existing ToolRow. No host components are imported and dedicated cards are never replaced.
+The generic row is reproduced from host design tokens and geometry because DSH exposes no hook to insert a control into its existing ToolRow. No host components are imported and dedicated cards are never replaced.
 
 ## Install
 
@@ -20,7 +22,7 @@ Run `npm run build`, then choose **Plugins → Add plugin** in DSH and provide t
 
 ## Use
 
-Expand a call that uses the generic card. Choose `YAML` on the right of the input or output pane to open the temporary preview for that pane alone. Press `Escape`, choose **Close**, or click outside the dialog to dismiss it. Labels follow the active interface language.
+Expand a call that uses the generic card. On a JSON pane, choose `Pretty`, `Raw`, or `YAML` at the right, or use the eye icon to open that pane's YAML preview. Press `Escape`, choose **Close**, or click outside the dialog to dismiss it. Labels follow the active interface language.
 
 ## Development
 

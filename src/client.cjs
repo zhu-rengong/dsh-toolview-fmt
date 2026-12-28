@@ -2,7 +2,7 @@
 
 const React = require('react')
 const { createPreviewStore } = require('./preview-store.cjs')
-const { analyzeCall, callSummary, variantFor } = require('./card-model.cjs')
+const { analyzeCall, callSummary, prettyJson, variantFor } = require('./card-model.cjs')
 const { callState, collectToolCalls, readCallRaw } = require('./viewer-model.cjs')
 const { formatYamlText } = require('./yaml-format.cjs')
 const dictionaries = require('./locale-data.cjs')
@@ -87,6 +87,24 @@ function CodeIcon() {
   ]))
 }
 
+function EyeIcon() {
+  return h(SvgIcon, null, [
+    h('path', {
+      key: 'outline',
+      d: 'M1.5 8C3.36 4.41 5.52 2.63 8 2.63C10.48 2.63 12.64 4.41 14.5 8C12.64 11.59 10.48 13.37 8 13.37C5.52 13.37 3.36 11.59 1.5 8Z',
+      stroke: 'currentColor',
+    }),
+    h('circle', {
+      key: 'pupil',
+      cx: 8,
+      cy: 8,
+      r: 2.25,
+      fill: 'none',
+      stroke: 'currentColor',
+    }),
+  ])
+}
+
 function VariantIcon({ variant }) {
   if (variant === 'bash') return h(ApiIcon)
   if (variant === 'read') return h(BrowseIcon)
@@ -94,6 +112,85 @@ function VariantIcon({ variant }) {
   if (variant === 'write' || variant === 'edit') return h(EditIcon)
   if (variant === 'code') return h(CodeIcon)
   return h(SparkleIcon)
+}
+
+const PANE_MODES = ['formatted', 'raw', 'yaml']
+
+function ModeSelector({ mode, onChange, label, t }) {
+  function onKeyDown(event) {
+    const current = PANE_MODES.indexOf(mode)
+    let next = null
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (current + 1) % PANE_MODES.length
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (current + PANE_MODES.length - 1) % PANE_MODES.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = PANE_MODES.length - 1
+    if (next === null) return
+    event.preventDefault()
+    onChange(PANE_MODES[next])
+    const buttons = event.currentTarget.querySelectorAll('[role="radio"]')
+    if (buttons[next] !== undefined) buttons[next].focus()
+  }
+
+  const labels = {
+    formatted: t('modeFormatted'),
+    raw: t('modeRaw'),
+    yaml: t('modeYaml'),
+  }
+  return h('div', {
+    className: 'dsh-toolview-fmt-mode-group',
+    role: 'radiogroup',
+    'aria-label': label,
+    onKeyDown,
+  }, PANE_MODES.map(value => h('button', {
+    key: value,
+    type: 'button',
+    role: 'radio',
+    className: 'dsh-toolview-fmt-mode-option',
+    'aria-checked': mode === value,
+    tabIndex: mode === value ? 0 : -1,
+    onClick: () => onChange(value),
+  }, labels[value])))
+}
+
+function paneText(pane, mode, cache) {
+  if (mode === 'raw' || !pane.canYaml) return pane.rawText
+  if (cache.source !== pane.yamlText) {
+    cache.source = pane.yamlText
+    cache.formatted = null
+    cache.yaml = null
+  }
+  if (mode === 'formatted') {
+    if (cache.formatted === null) cache.formatted = prettyJson(pane.tree)
+    return cache.formatted
+  }
+  if (cache.yaml === null) cache.yaml = formatYamlText(pane.yamlText)
+  return cache.yaml
+}
+
+function IOPane({ direction, pane, mode, onModeChange, toolName, t, failed, cache }) {
+  const title = direction === 'input' ? t('input') : t('output')
+  return h('div', { className: 'dsh-toolview-fmt-io-section', 'data-pane': direction },
+    h('span', { className: 'dsh-toolview-fmt-io-label' }, title),
+    h('span', {
+      className: 'dsh-toolview-fmt-io-text',
+      'data-error': failed || undefined,
+    }, paneText(pane, mode, cache)),
+    pane.canYaml
+      ? h('div', { className: 'dsh-toolview-fmt-pane-tools' },
+        h(ModeSelector, {
+          mode,
+          onChange: onModeChange,
+          label: `${t('displayMode')}: ${title}`,
+          t,
+        }),
+        h('button', {
+          type: 'button',
+          className: 'dsh-toolview-fmt-preview-action',
+          title: t('viewYamlTitle'),
+          'aria-label': t(direction === 'input' ? 'openInputYaml' : 'openOutputYaml', { name: toolName }),
+          onClick: () => previewStore.open({ kind: direction, toolName, text: pane.yamlText }),
+        }, h(EyeIcon)))
+      : null)
 }
 
 function ToolCard(props) {
@@ -105,18 +202,23 @@ function ToolCard(props) {
   const expandable = (raw.input.availability === 'recorded' && raw.input.raw !== '')
     || (raw.output.availability === 'recorded' && raw.output.text !== '')
   const open = expanded && expandable
+  const [modes, setModes] = React.useState({ input: 'raw', output: 'raw' })
+  const caches = React.useRef({
+    input: { source: null, formatted: null, yaml: null },
+    output: { source: null, formatted: null, yaml: null },
+  })
   const panes = React.useMemo(
     () => open ? analyzeCall(props.block) : null,
     [open, props.block])
   const running = state === 'running' || state === 'preparing'
   const bodyId = `dsh-toolview-fmt-body-${props.callId}`
-  const hasInput = panes !== null && panes.input.text !== null
-  const hasOutput = panes !== null && panes.output.text !== null && panes.output.text !== ''
+  const hasInput = panes !== null && panes.input.rawText !== null
+  const hasOutput = panes !== null && panes.output.rawText !== null && panes.output.rawText !== ''
   const hasAction = (hasInput && panes.input.canYaml) || (hasOutput && panes.output.canYaml)
   const status = state === 'completed' ? '' : t(state)
 
-  function openPreview(kind, pane) {
-    previewStore.open({ kind, toolName: props.toolName, text: pane.yamlText })
+  function setMode(direction, mode) {
+    setModes(current => current[direction] === mode ? current : { ...current, [direction]: mode })
   }
 
   const headerContent = [
@@ -160,38 +262,31 @@ function ToolCard(props) {
         'data-has-action': hasAction || undefined,
       },
       hasInput
-        ? h('div', { className: 'dsh-toolview-fmt-io-section', 'data-pane': 'input' },
-          h('span', { className: 'dsh-toolview-fmt-io-label' }, t('input')),
-          h('span', { className: 'dsh-toolview-fmt-io-text' }, panes.input.text),
-          panes.input.canYaml
-            ? h('button', {
-              type: 'button',
-              className: 'dsh-toolview-fmt-pane-action',
-              title: t('viewYamlTitle'),
-              'aria-label': t('openInputYaml', { name: props.toolName }),
-              onClick: () => openPreview('input', panes.input),
-            }, t('viewYaml'))
-            : null)
+        ? h(IOPane, {
+          direction: 'input',
+          pane: panes.input,
+          mode: modes.input,
+          onModeChange: mode => setMode('input', mode),
+          toolName: props.toolName,
+          t,
+          failed: false,
+          cache: caches.current.input,
+        })
         : null,
       hasInput && hasOutput
         ? h('span', { className: 'dsh-toolview-fmt-io-divider', 'aria-hidden': 'true' })
         : null,
       hasOutput
-        ? h('div', { className: 'dsh-toolview-fmt-io-section', 'data-pane': 'output' },
-          h('span', { className: 'dsh-toolview-fmt-io-label' }, t('output')),
-          h('span', {
-            className: 'dsh-toolview-fmt-io-text',
-            'data-error': state === 'failed' || undefined,
-          }, panes.output.text),
-          panes.output.canYaml
-            ? h('button', {
-              type: 'button',
-              className: 'dsh-toolview-fmt-pane-action',
-              title: t('viewYamlTitle'),
-              'aria-label': t('openOutputYaml', { name: props.toolName }),
-              onClick: () => openPreview('output', panes.output),
-            }, t('viewYaml'))
-            : null)
+        ? h(IOPane, {
+          direction: 'output',
+          pane: panes.output,
+          mode: modes.output,
+          onModeChange: mode => setMode('output', mode),
+          toolName: props.toolName,
+          t,
+          failed: state === 'failed',
+          cache: caches.current.output,
+        })
         : null)
       : null
     body = h('div', { className: 'dsh-toolview-fmt-body-wrap', id: bodyId },

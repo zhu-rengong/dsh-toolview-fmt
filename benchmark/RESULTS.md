@@ -92,3 +92,16 @@ Measured with the same machine, Node version, and harness:
 | collect 100 viewer calls | 8,316 | 120,245 |
 
 Expanded cards validate their two panes once to decide whether to show the native-style YAML buttons. YAML formatting still runs only after a specific pane is clicked.
+
+## Three-state pane controls 0.8.0
+
+Measured with the same environment and harness:
+
+| Case | ns/op | ops/s |
+| --- | ---: | ---: |
+| analyze method-source input and output panes | 29,712 | 33,657 |
+| format method-source input to YAML | 5,753 | 173,832 |
+| format method-source result to YAML | 102,643 | 9,743 |
+| collect 100 viewer calls | 8,554 | 116,898 |
+
+Pane analysis only parses and validates. Pretty JSON and YAML are generated on demand by the selected control.

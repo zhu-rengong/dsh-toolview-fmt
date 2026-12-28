@@ -1,7 +1,10 @@
 {
   "toolCall": "Tool call",
-  "viewYaml": "YAML",
-  "viewYamlTitle": "Open YAML preview",
+  "displayMode": "Display mode",
+  "modeFormatted": "Pretty",
+  "modeRaw": "Raw",
+  "modeYaml": "YAML",
+  "viewYamlTitle": "Preview YAML",
   "openInputYaml": "Open input YAML preview for {name}",
   "openOutputYaml": "Open output YAML preview for {name}",
   "inspect": "Inspect",

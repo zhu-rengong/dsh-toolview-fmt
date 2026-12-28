@@ -234,10 +234,12 @@ test('discovers each generic tool name once across roots and subcalls', () => {
   assert.equal(context.registrations.filter(item => item.options.name === 'tool.call.toolview').length, 3)
 })
 
-test('shows pane-specific YAML buttons only for JSON panes and previews one pane', async () => {
+test('offers three independent pane modes with a separate YAML preview action', async () => {
   const { react, context, t, toolRegistrations } = setup()
   const plan = toolRegistrations.find(item => item.options.key === 'exit_plan_mode')
   const block = sampleSnapshot().nodes.get('one').data.root
+  const overlay = context.registrations.find(item => item.options.name === 'shell.overlay')
+
   react.render()
   const card = plan.component({
     t,
@@ -248,14 +250,14 @@ test('shows pane-specific YAML buttons only for JSON panes and previews one pane
     useDisclosure: () => ({ expanded: false, toggle() {} }),
     inspect() {},
   })
-  assert.equal(findAll(card, node => node.props.className === 'dsh-toolview-fmt-pane-action').length, 0)
   assert.equal(findAll(card, node => node.props.className === 'dsh-toolview-fmt-io-card').length, 0)
   assert.equal(findAll(card, node => node.props.className === 'dsh-toolview-fmt-inspect').length, 0)
   assert.match(treeText(card), /Tool call/)
   assert.match(treeText(card), /exit_plan_mode · line ONE/)
   assert.equal(findAll(card, node => node.type === 'svg').length > 0, true)
 
-  react.render()
+  const modes = { input: 'raw', output: 'raw' }
+  react.render([modes])
   const expanded = plan.component({
     t,
     phase: 'result',
@@ -263,42 +265,81 @@ test('shows pane-specific YAML buttons only for JSON panes and previews one pane
     callId: 'plan-call',
     toolName: 'exit_plan_mode',
     useDisclosure: () => ({ expanded: true, toggle() {} }),
+    inspect() {},
   })
-  const raw = findAll(expanded, node => node.props.className === 'dsh-toolview-fmt-io-text')
+  let texts = findAll(expanded, node => node.props.className === 'dsh-toolview-fmt-io-text')
     .map(node => node.children.join(''))
-  assert.deepEqual(raw, [
-    '{\n  "plan": "line ONE\\nline TWO"\n}',
+  assert.deepEqual(texts, [
+    '{"plan":"line ONE\\nline TWO"}',
     'Plan approved - carry out the plan.',
   ])
-  const inputAction = findAll(expanded, node => node.props.className === 'dsh-toolview-fmt-pane-action')
-  assert.equal(inputAction.length, 1)
-  assert.equal(inputAction[0].children.join(''), 'YAML')
-  assert.equal(inputAction[0].props.title, 'Open YAML preview')
-  assert.match(inputAction[0].props['aria-label'], /input YAML preview/)
-  assert.equal(findAll(expanded, node => node.props.className === 'dsh-toolview-fmt-inspect').length, 0)
+  let radios = findAll(expanded, node => node.props.role === 'radio')
+  assert.deepEqual(radios.map(node => [node.children.join(''), node.props['aria-checked']]), [
+    ['Pretty', false],
+    ['Raw', true],
+    ['YAML', false],
+  ])
+  assert.equal(findAll(expanded, node => node.props.role === 'radiogroup').length, 1)
+  assert.equal(findAll(expanded, node => node.props.className === 'dsh-toolview-fmt-preview-action').length, 1)
+  assert.equal(findAll(expanded, node => node.props.className === 'dsh-toolview-fmt-inspect').length, 1)
 
-  inputAction[0].props.onClick()
-  const overlay = context.registrations.find(item => item.options.name === 'shell.overlay')
+  modes.input = 'formatted'
+  react.render([modes])
+  const formatted = plan.component({
+    t,
+    phase: 'result',
+    block,
+    callId: 'plan-call',
+    toolName: 'exit_plan_mode',
+    useDisclosure: () => ({ expanded: true, toggle() {} }),
+  })
+  texts = findAll(formatted, node => node.props.className === 'dsh-toolview-fmt-io-text')
+    .map(node => node.children.join(''))
+  assert.equal(texts[0], '{\n  "plan": "line ONE\\nline TWO"\n}')
+  radios = findAll(formatted, node => node.props.role === 'radio')
+  assert.deepEqual(radios.map(node => node.props['aria-checked']), [true, false, false])
+
+  modes.input = 'yaml'
+  react.render([modes])
+  const inlineYaml = plan.component({
+    t,
+    phase: 'result',
+    block,
+    callId: 'plan-call',
+    toolName: 'exit_plan_mode',
+    useDisclosure: () => ({ expanded: true, toggle() {} }),
+  })
+  texts = findAll(inlineYaml, node => node.props.className === 'dsh-toolview-fmt-io-text')
+    .map(node => node.children.join(''))
+  assert.equal(texts[0], 'plan: |2-\n  line ONE\n  line TWO')
+  radios = findAll(inlineYaml, node => node.props.role === 'radio')
+  assert.deepEqual(radios.map(node => node.props['aria-checked']), [false, false, true])
+  assert.equal(findAll(inlineYaml, node => node.props.className === 'dsh-toolview-fmt-preview-action').length, 1)
+
+  const preview = findAll(inlineYaml, node => node.props.className === 'dsh-toolview-fmt-preview-action')[0]
+  assert.equal(preview.props.title, 'Preview YAML')
+  assert.match(preview.props['aria-label'], /input YAML preview/)
+  preview.props.onClick()
   react.render()
   const loading = overlay.component({ t })
   assert.match(treeText(loading), /Converting to YAML/)
   await new Promise(resolve => setTimeout(resolve, 15))
   react.render()
   const ready = overlay.component({ t })
-  const pres = findAll(ready, node => node.type === 'pre')
-  assert.deepEqual(pres.map(node => node.children.join('')), ['plan: |2-\n  line ONE\n  line TWO'])
+  assert.deepEqual(findAll(ready, node => node.type === 'pre').map(node => node.children.join('')), [
+    'plan: |2-\n  line ONE\n  line TWO',
+  ])
   assert.match(treeText(ready), /Input YAML/)
   assert.match(treeText(ready), /exit_plan_mode/)
   assert.equal(treeText(ready).includes('Plan approved'), false)
-
-  const close = findAll(ready, node => node.type === 'button' && node.props.className === 'dsh-toolview-fmt-close')[0]
-  close.props.onClick()
+  findAll(ready, node => node.type === 'button' && node.props.className === 'dsh-toolview-fmt-close')[0].props.onClick()
   react.render()
   assert.equal(overlay.component({ t }), null)
 
   const yamlTool = toolRegistrations.find(item => item.options.key === 'mcp__example__lookup')
   const yamlBlock = sampleSnapshot().nodes.get('two').data.root
-  react.render()
+  const bothModes = { input: 'raw', output: 'yaml' }
+  react.render([bothModes])
   const both = yamlTool.component({
     t,
     phase: 'result',
@@ -308,13 +349,23 @@ test('shows pane-specific YAML buttons only for JSON panes and previews one pane
     useDisclosure: () => ({ expanded: true, toggle() {} }),
     inspect() {},
   })
-  const actions = findAll(both, node => node.props.className === 'dsh-toolview-fmt-pane-action')
-  assert.equal(actions.length, 2)
-  assert.match(actions[0].props['aria-label'], /input YAML preview/)
-  assert.match(actions[1].props['aria-label'], /output YAML preview/)
+  texts = findAll(both, node => node.props.className === 'dsh-toolview-fmt-io-text')
+    .map(node => node.children.join(''))
+  assert.deepEqual(texts, [
+    '{"symbol":"A.B"}',
+    'items:\n  - file: A.cs\ntotal: 1',
+  ])
+  const groups = findAll(both, node => node.props.role === 'radiogroup')
+  assert.equal(groups.length, 2)
+  assert.deepEqual(findAll(groups[0], node => node.props.role === 'radio').map(node => node.props['aria-checked']), [false, true, false])
+  assert.deepEqual(findAll(groups[1], node => node.props.role === 'radio').map(node => node.props['aria-checked']), [false, false, true])
+  const previewActions = findAll(both, node => node.props.className === 'dsh-toolview-fmt-preview-action')
+  assert.equal(previewActions.length, 2)
+  assert.match(previewActions[0].props['aria-label'], /input YAML preview/)
+  assert.match(previewActions[1].props['aria-label'], /output YAML preview/)
   assert.equal(findAll(both, node => node.props.className === 'dsh-toolview-fmt-inspect').length, 1)
 
-  actions[1].props.onClick()
+  previewActions[1].props.onClick()
   await new Promise(resolve => setTimeout(resolve, 15))
   react.render()
   const outputReady = overlay.component({ t })

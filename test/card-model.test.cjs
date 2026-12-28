@@ -43,19 +43,22 @@ test('analyzes input and output panes independently without formatting YAML', ()
     [{ type: 'text', text: '{"items":[{"file":"A.cs"}]}' }]))
   assert.equal(both.input.canYaml, true)
   assert.equal(both.output.canYaml, true)
-  assert.equal(both.input.text, '{\n  "symbol": "A.B",\n  "flags": [\n    "x",\n    "y"\n  ]\n}')
-  assert.equal(both.output.text, '{"items":[{"file":"A.cs"}]}')
+  assert.equal(both.input.rawText, '{"symbol":"A.B","flags":["x","y"]}')
+  assert.equal(both.output.rawText, '{"items":[{"file":"A.cs"}]}')
   assert.equal(both.input.yamlText, '{"symbol":"A.B","flags":["x","y"]}')
   assert.equal(both.output.yamlText, '{"items":[{"file":"A.cs"}]}')
+  assert.equal(both.input.tree.type, 'object')
+  assert.equal(both.output.tree.type, 'object')
 
   const inputOnly = analyzeCall(resultBlock('{"symbol":"A.B"}', [{ type: 'text', text: 'plain note' }]))
   assert.equal(inputOnly.input.canYaml, true)
   assert.equal(inputOnly.output.canYaml, false)
-  assert.equal(inputOnly.output.text, 'plain note')
+  assert.equal(inputOnly.output.rawText, 'plain note')
+  assert.equal(inputOnly.output.tree, null)
 
   const outputOnly = analyzeCall(resultBlock('not json', [{ type: 'text', text: '{"ok":true}' }]))
   assert.equal(outputOnly.input.canYaml, false)
-  assert.equal(outputOnly.input.text, 'not json')
+  assert.equal(outputOnly.input.rawText, 'not json')
   assert.equal(outputOnly.output.canYaml, true)
 
   const neither = analyzeCall(resultBlock('{"bad":', [{ type: 'text', text: 'plain' }]))
@@ -69,7 +72,7 @@ test('requires the whole output pane to be one JSON document', () => {
     { type: 'text', text: '{"second":2}' },
   ]))
   assert.equal(multiple.output.canYaml, false)
-  assert.equal(multiple.output.text, '{"first":1}\n{"second":2}')
+  assert.equal(multiple.output.rawText, '{"first":1}\n{"second":2}')
 
   const mixed = analyzeCall(resultBlock('{}', [
     { type: 'text', text: '{"first":1}' },

@@ -241,7 +241,7 @@
   background: var(--dsw-alias-border-l2);
 }
 
-.dsh-toolview-fmt-pane-action {
+.dsh-toolview-fmt-pane-tools {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -249,25 +249,70 @@
   align-items: center;
   justify-self: end;
   align-self: start;
-  height: 28px;
-  padding: 4px 8px;
+  gap: 6px;
+}
+
+.dsh-toolview-fmt-mode-group {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 1px;
   border: 0.5px solid var(--dsw-alias-border-l3);
   border-radius: var(--dsw-radius-sm);
-  outline: 0;
   background: var(--dsw-alias-button-floating-fill);
+  font-family: var(--dsw-font-family, ui-sans-serif, system-ui, sans-serif);
+}
+
+.dsh-toolview-fmt-mode-option {
+  height: 22px;
+  padding: 2px 7px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  outline: 0;
+  background: transparent;
   color: var(--dsw-alias-label-secondary);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11px;
   line-height: 18px;
   white-space: nowrap;
   cursor: pointer;
 }
 
-.dsh-toolview-fmt-pane-action:hover {
+.dsh-toolview-fmt-mode-option:hover,
+.dsh-toolview-fmt-mode-option[aria-checked="true"] {
   color: var(--dsw-alias-label-primary);
 }
 
-.dsh-toolview-fmt-pane-action:focus-visible,
+.dsh-toolview-fmt-mode-option[aria-checked="true"] {
+  background: var(--dsw-alias-interactive-bg-hover-solid);
+}
+
+.dsh-toolview-fmt-preview-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm);
+  outline: 0;
+  background: var(--dsw-alias-button-floating-fill);
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+.dsh-toolview-fmt-preview-action svg {
+  width: 16px;
+  height: 16px;
+}
+
+.dsh-toolview-fmt-preview-action:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.dsh-toolview-fmt-mode-option:focus-visible,
+.dsh-toolview-fmt-preview-action:focus-visible,
 .dsh-toolview-fmt-inspect:focus-visible,
 .dsh-toolview-fmt-close:focus-visible {
   outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
@@ -307,6 +352,14 @@
 @media (hover: none) {
   .dsh-toolview-fmt-inspect {
     opacity: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .dsh-toolview-fmt-pane-tools {
+    position: static;
+    grid-column: 2 / -1;
+    justify-self: end;
   }
 }
 
