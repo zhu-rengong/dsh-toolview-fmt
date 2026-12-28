@@ -249,57 +249,50 @@
   align-items: center;
   justify-self: end;
   align-self: start;
-  gap: 6px;
-}
-
-.dsh-toolview-fmt-mode-group {
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 1px;
-  border: 0.5px solid var(--dsw-alias-border-l3);
-  border-radius: var(--dsw-radius-sm);
-  background: var(--dsw-alias-button-floating-fill);
+  gap: 8px;
   font-family: var(--dsw-font-family, ui-sans-serif, system-ui, sans-serif);
 }
 
-.dsh-toolview-fmt-mode-option {
-  height: 22px;
-  padding: 2px 7px;
+.dsh-toolview-fmt-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dsh-toolview-fmt-choice-option {
+  padding: 2px 0;
   border: 0;
-  border-radius: var(--dsw-radius-sm);
   outline: 0;
   background: transparent;
   color: var(--dsw-alias-label-secondary);
   font-family: inherit;
   font-size: 11px;
+  font-weight: 500;
   line-height: 18px;
   white-space: nowrap;
   cursor: pointer;
+  transition: color 100ms ease;
 }
 
-.dsh-toolview-fmt-mode-option:hover,
-.dsh-toolview-fmt-mode-option[aria-checked="true"] {
+.dsh-toolview-fmt-choice-option:hover,
+.dsh-toolview-fmt-choice-option[aria-checked="true"] {
   color: var(--dsw-alias-label-primary);
-}
-
-.dsh-toolview-fmt-mode-option[aria-checked="true"] {
-  background: var(--dsw-alias-interactive-bg-hover-solid);
 }
 
 .dsh-toolview-fmt-preview-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  border: 0.5px solid var(--dsw-alias-border-l3);
-  border-radius: var(--dsw-radius-sm);
+  border: 0;
+  border-radius: 4px;
   outline: 0;
-  background: var(--dsw-alias-button-floating-fill);
+  background: transparent;
   color: var(--dsw-alias-label-secondary);
   cursor: pointer;
+  transition: color 100ms ease;
 }
 
 .dsh-toolview-fmt-preview-action svg {
@@ -311,7 +304,7 @@
   color: var(--dsw-alias-label-primary);
 }
 
-.dsh-toolview-fmt-mode-option:focus-visible,
+.dsh-toolview-fmt-choice-option:focus-visible,
 .dsh-toolview-fmt-preview-action:focus-visible,
 .dsh-toolview-fmt-inspect:focus-visible,
 .dsh-toolview-fmt-close:focus-visible {
@@ -472,6 +465,8 @@
   .dsh-toolview-fmt-icon-idle,
   .dsh-toolview-fmt-chevron-hover,
   .dsh-toolview-fmt-chevron-open,
+  .dsh-toolview-fmt-choice-option,
+  .dsh-toolview-fmt-preview-action,
   .dsh-toolview-fmt-inspect {
     transition: none;
   }

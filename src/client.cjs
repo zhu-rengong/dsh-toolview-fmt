@@ -1,6 +1,7 @@
 'use strict'
 
 const React = require('react')
+const { createChoiceSwitch } = require('./choice-switch.cjs')
 const { createPreviewStore } = require('./preview-store.cjs')
 const { analyzeCall, callSummary, prettyJson, variantFor } = require('./card-model.cjs')
 const { callState, collectToolCalls, readCallRaw } = require('./viewer-model.cjs')
@@ -11,6 +12,7 @@ const cssText = require('./client.css.cjs')
 const NS = 'dsh-toolview-fmt'
 const h = React.createElement
 const previewStore = createPreviewStore(formatYamlText)
+const ChoiceSwitch = createChoiceSwitch(React)
 
 function paths(items) {
   return items.map((item, index) => h('path', { ...item, key: index }))
@@ -114,44 +116,6 @@ function VariantIcon({ variant }) {
   return h(SparkleIcon)
 }
 
-const PANE_MODES = ['formatted', 'raw', 'yaml']
-
-function ModeSelector({ mode, onChange, label, t }) {
-  function onKeyDown(event) {
-    const current = PANE_MODES.indexOf(mode)
-    let next = null
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (current + 1) % PANE_MODES.length
-    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (current + PANE_MODES.length - 1) % PANE_MODES.length
-    else if (event.key === 'Home') next = 0
-    else if (event.key === 'End') next = PANE_MODES.length - 1
-    if (next === null) return
-    event.preventDefault()
-    onChange(PANE_MODES[next])
-    const buttons = event.currentTarget.querySelectorAll('[role="radio"]')
-    if (buttons[next] !== undefined) buttons[next].focus()
-  }
-
-  const labels = {
-    formatted: t('modeFormatted'),
-    raw: t('modeRaw'),
-    yaml: t('modeYaml'),
-  }
-  return h('div', {
-    className: 'dsh-toolview-fmt-mode-group',
-    role: 'radiogroup',
-    'aria-label': label,
-    onKeyDown,
-  }, PANE_MODES.map(value => h('button', {
-    key: value,
-    type: 'button',
-    role: 'radio',
-    className: 'dsh-toolview-fmt-mode-option',
-    'aria-checked': mode === value,
-    tabIndex: mode === value ? 0 : -1,
-    onClick: () => onChange(value),
-  }, labels[value])))
-}
-
 function paneText(pane, mode, cache) {
   if (mode === 'raw' || !pane.canYaml) return pane.rawText
   if (cache.source !== pane.yamlText) {
@@ -169,6 +133,11 @@ function paneText(pane, mode, cache) {
 
 function IOPane({ direction, pane, mode, onModeChange, toolName, t, failed, cache }) {
   const title = direction === 'input' ? t('input') : t('output')
+  const options = [
+    { value: 'formatted', label: t('modeFormatted') },
+    { value: 'raw', label: t('modeRaw') },
+    { value: 'yaml', label: t('modeYaml') },
+  ]
   return h('div', { className: 'dsh-toolview-fmt-io-section', 'data-pane': direction },
     h('span', { className: 'dsh-toolview-fmt-io-label' }, title),
     h('span', {
@@ -177,11 +146,11 @@ function IOPane({ direction, pane, mode, onModeChange, toolName, t, failed, cach
     }, paneText(pane, mode, cache)),
     pane.canYaml
       ? h('div', { className: 'dsh-toolview-fmt-pane-tools' },
-        h(ModeSelector, {
-          mode,
+        h(ChoiceSwitch, {
+          options,
+          value: mode,
           onChange: onModeChange,
           label: `${t('displayMode')}: ${title}`,
-          t,
         }),
         h('button', {
           type: 'button',

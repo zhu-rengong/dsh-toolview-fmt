@@ -1,6 +1,6 @@
 {
   "name": "dsh-toolview-fmt",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "description": "Adds native-style three-state JSON/YAML controls and YAML preview to generic tool cards.",
   "type": "module",

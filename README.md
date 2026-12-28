@@ -7,7 +7,8 @@
 - The plugin only presents tools that have no dedicated built-in or third-party card. It discovers tool names from the current session and registers its view with a priority that lets every dedicated view win.
 - The collapsed row uses the native 24px layout: tool icon, localized title, separator, single-line argument summary, hover chevron, and running shimmer. There is no outer card border or background.
 - Expanding shows the native IN/OUT grid with independent scrolling, error coloring, and hover-revealed Inspect.
-- Each pane is checked independently. Only a pane that is one valid JSON document gets controls: a three-state selector with `Pretty`, `Raw`, and `YAML`, plus an icon button that opens the YAML preview.
+- Each pane is checked independently. Only a pane that is one valid JSON document gets controls: a text-only selector with `Pretty`, `Raw`, and `YAML`, plus an icon-only button that opens the YAML preview.
+- The selected mode is indicated by highlighted text using the host theme's primary text color. Unselected options use secondary text; neither text options nor the preview icon use pills, borders, or filled backgrounds.
 - `Raw` is selected by default. `Pretty` shows indented JSON, `Raw` shows the recorded text, and `YAML` shows that pane inline as YAML.
 - The preview icon always opens the full YAML for that pane alone. It does not change the selected inline mode.
 - Plain text, invalid JSON, and mixed JSON/text keep their original presentation and have no controls. Multiple output text blocks are judged as the whole displayed output.
@@ -15,6 +16,8 @@
 - Each pane keeps its mode through collapse, re-expand, and scrolling. State resets when the card unmounts or the page reloads.
 
 The generic row is reproduced from host design tokens and geometry because DSH exposes no hook to insert a control into its existing ToolRow. No host components are imported and dedicated cards are never replaced.
+
+The selector is a reusable option-list component. Its keyboard navigation, selection semantics, and text highlighting work for any number of options, so adding a fourth or fifth state only requires adding an entry to the option list.
 
 ## Install
 
