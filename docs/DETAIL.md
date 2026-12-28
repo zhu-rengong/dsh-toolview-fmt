@@ -1,17 +1,13 @@
-# Tool view formatter
+# Tool JSON viewer
 
-This plugin improves the expanded card for selected tool calls. It targets the exact Roslyn MCP wire names in `src/targets.cjs`. Built-in tools and unlisted tools keep their existing presentation.
+This plugin opens a read-only panel in the right sidebar. It does not add, remove, or alter any tool card.
 
-## Reading a card
+## Use
 
-Open a targeted tool row to see Input and Output sections. The Readable view groups JSON objects into fields and arrays into counted lists. Open a nested group to inspect it. Large arrays and long strings reveal more content on demand.
+Open the right-sidebar add-tab guide and choose **Tool JSON**. The panel lists every tool call currently published for the session, including nested calls. Pick a call to view its input and output.
 
-Use Raw to read the recorded text without any structural interpretation. Copy input and Copy output always copy recorded text, including content beyond a visual preview. The model receives exactly what it received before this plugin existed.
+Each input and output text block is handled independently. If the whole text is valid JSON, the panel adds line breaks and two-space indentation. If it is plain text, invalid JSON, or JSON mixed with other text, it is displayed unchanged. JSON strings and numbers are not rewritten, so escapes, large numbers, key order, and duplicate keys remain intact.
 
-## Non-JSON and incomplete calls
+## Boundaries
 
-Plain text is shown in a readable text block. A failed JSON parse is not repaired or guessed. If a result has several content blocks, they remain in order; non-text blocks are labeled without exposing their payload. Calls outside the loaded history and calls with no output receive explicit notices.
-
-## Changing the target list
-
-Slot dispatch uses exact names, not prefixes. Add or remove full wire names in `src/targets.cjs`, run `npm run build`, and reload the plugin. Replacing a built-in tool name would replace that tool's dedicated card, so built-in names are intentionally omitted.
+The panel is opt-in and separate from the conversation. It adds no buttons to cards, does not read or modify page DOM, and does not write session data or browser storage. Very large or deeply nested JSON that exceeds the safe parsing budget is left as recorded.

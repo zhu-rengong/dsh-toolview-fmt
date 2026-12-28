@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Tool view formatter",
-    "description": "Presents Roslyn MCP tool input and text output as readable fields, with a raw-text switch.",
+    "title": "Tool JSON viewer",
+    "description": "Views tool input and output in a separate right-sidebar panel and indents valid JSON without changing any card.",
     "detail": "docs/DETAIL.md"
   }
 }

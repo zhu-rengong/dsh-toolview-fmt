@@ -4,8 +4,9 @@ const os = require('node:os')
 const { performance } = require('node:perf_hooks')
 const { benchmark } = require('./harness.cjs')
 const { parseJsonAst } = require('../src/json-ast.cjs')
+const { formatJsonText } = require('../src/json-format.cjs')
 const { buildCallModel } = require('../src/io-model.cjs')
-const { clipText, LIMITS } = require('../src/view-model.cjs')
+const { collectToolCalls } = require('../src/viewer-model.cjs')
 
 function referencesPayload(count) {
   return JSON.stringify({
@@ -45,13 +46,42 @@ const plainBlock = {
   meta: null,
 }
 
+function viewerSnapshot(count) {
+  const nodes = new Map()
+  const order = []
+  for (let index = 0; index < count; index += 1) {
+    const key = `call-${index}`
+    order.push(key)
+    nodes.set(key, {
+      kind: 'tool-call',
+      data: {
+        root: {
+          kind: 'tool-result',
+          callId: key,
+          name: `tool_${index}`,
+          call: { name: `tool_${index}`, argsRaw: `{"index":${index},"active":true}` },
+          content: [{ type: 'text', text: `{"index":${index},"items":[{"name":"sample","count":2}]}` }],
+          isError: false,
+          subCalls: [],
+        },
+      },
+    })
+  }
+  return { order, nodes: { get(key) { return nodes.get(key) } } }
+}
+
+const viewerData = viewerSnapshot(100)
+
 const cases = [
   ['parse input object', () => parseJsonAst(input)],
   ['parse reference result', () => parseJsonAst(references)],
   ['parse large nested array', () => parseJsonAst(largeArray)],
   ['build JSON result model', () => buildCallModel({ phase: 'result', block: resultBlock })],
   ['build plain-text result model', () => buildCallModel({ phase: 'result', block: plainBlock })],
-  ['clip large plain output', () => clipText(plainText, LIMITS.rawPreviewChars)],
+  ['format reference result', () => formatJsonText(references)],
+  ['format large nested array', () => formatJsonText(largeArray)],
+  ['leave plain text unchanged', () => formatJsonText(plainText)],
+  ['collect 100 viewer calls', () => collectToolCalls(viewerData)],
 ]
 
 const results = cases.map(([name, fn]) => benchmark(name, fn))

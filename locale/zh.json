@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "工具调用视图格式化",
-    "description": "将 Roslyn MCP 工具的输入和文本输出显示为易读字段，并可切换回原始文本。",
+    "title": "工具 JSON 查看器",
+    "description": "在独立右侧面板中查看工具输入与输出，仅对有效 JSON 进行缩进，不改动原卡片。",
     "detail": "docs/DETAIL.md"
   }
 }

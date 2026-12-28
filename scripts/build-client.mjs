@@ -18,7 +18,13 @@ for (const key of englishKeys) {
   }
 }
 
-const sourceFiles = ['client.cjs', 'io-model.cjs', 'json-ast.cjs', 'targets.cjs', 'view-model.cjs']
+const sourceFiles = [
+  'client.cjs',
+  'io-model.cjs',
+  'json-ast.cjs',
+  'json-format.cjs',
+  'viewer-model.cjs',
+]
 const modules = []
 for (const file of sourceFiles) {
   const source = await read(`src/${file}`)

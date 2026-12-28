@@ -1,22 +1,25 @@
 # dsh-toolview-fmt
 
-`dsh-toolview-fmt` presents input and text output of Roslyn MCP tool calls as readable fields while keeping recorded text available.
-
-## Install
-
-Run `npm run build`, then choose **Plugins → Add plugin** in DSH and provide the absolute path to this directory, or pass that path to the plugin manager's `install_bundle` action. The plugin applies immediately and persists in the current profile.
+`dsh-toolview-fmt` adds a read-only right-sidebar panel for inspecting tool input and output. It never replaces or modifies a tool card.
 
 ## Behavior
 
-- Targeted tool calls open into readable and raw views for input and output.
-- JSON fields show types, counts, nested groups, long strings, and large collections incrementally.
-- Invalid JSON, plain text, failures, missing history, and non-text content receive explicit fallback presentation.
-- Copy actions always use recorded text. Source records and the model context are never changed.
-- Built-in tool cards remain untouched. The targeted names are the exact Roslyn MCP tools listed in `src/targets.cjs`.
+- Each input and each output text block is checked independently. Whole-text valid JSON is pretty-printed with two-space indentation; everything else stays unchanged.
+- Only whitespace outside JSON strings changes. String escapes, number spelling, key order, and duplicate keys remain exactly as recorded.
+- The panel reads the current session through public interfaces. It does not change session history, model context, tool results, or cards.
+- Native controls are limited to a tool-call selector and read-only text areas.
+
+## Install
+
+Run `npm run build`, then choose **Plugins → Add plugin** in DSH and provide the absolute path to this directory, or pass that path to the plugin manager's `install_bundle` action.
+
+## Open the panel
+
+Open the right sidebar, use its add-tab guide, and choose **Tool JSON**. The label follows the active interface language.
 
 ## Development
 
-Requires Node.js 24 and the DSH runtime at `0.4.0-rc.1` or a compatible later release.
+Requires Node.js 24 and DSH `0.4.0-rc.1` or a compatible later release.
 
 ```sh
 npm test
@@ -24,4 +27,4 @@ npm run build
 npm run bench
 ```
 
-`npm test` builds the self-contained `client.js` artifact before running tests. Run `npm run build` after changing source modules, messages, styles, or the target list.
+`npm test` builds the self-contained `client.js` artifact before running tests. Run `npm run build` after changing source modules, messages, or styles.

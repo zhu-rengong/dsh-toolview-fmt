@@ -5,13 +5,11 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
-const targetNames = require('../src/targets.cjs')
 
 const bundle = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8')
 
 function createEnvironment() {
   const styles = []
-  const clipboardWrites = []
   const document = {
     createElement(tag) {
       return {
@@ -25,15 +23,10 @@ function createEnvironment() {
     },
     head: { appendChild(element) { styles.push(element) } },
   }
-  const navigator = {
-    clipboard: {
-      async writeText(text) { clipboardWrites.push(text) },
-    },
-  }
   let entry
   const window = { __ModuleLoader__: { load(value) { entry = value } } }
-  vm.runInNewContext(bundle, { window, document, navigator })
-  return { document, entry, styles, clipboardWrites }
+  vm.runInNewContext(bundle, { window, document })
+  return { entry, styles }
 }
 
 function createReact() {
@@ -69,11 +62,16 @@ function createReact() {
   }
 }
 
+function interpolate(template, params = {}) {
+  return template.replace(/\{(\w+)\}/g, (match, key) => key in params ? String(params[key]) : match)
+}
+
 function createPluginContext() {
   const registrations = []
   const injections = []
   const effects = []
-  let localeCall = null
+  const tabDefinitions = []
+  let dictionaries = null
   let released = false
   const ctx = {
     effect(fn, label) {
@@ -82,9 +80,18 @@ function createPluginContext() {
       return cleanup
     },
     locale: {
-      register(ns, dictionaries) {
-        localeCall = { ns, dictionaries }
+      register(ns, values) {
+        dictionaries = { ns, values }
         return () => { released = true }
+      },
+      bind() {
+        return (key, params) => interpolate(dictionaries.values.en[key], params)
+      },
+    },
+    sidebarRightTabs: {
+      register(definition) {
+        tabDefinitions.push(definition)
+        return () => { definition.disposed = true }
       },
     },
     slots: {
@@ -93,64 +100,66 @@ function createPluginContext() {
         return callback()
       },
       register(options, component) {
-        registrations.push({ options, component })
-        return () => {}
+        const registration = { options, component }
+        registrations.push(registration)
+        return () => { registration.disposed = true }
       },
     },
   }
-  return { ctx, registrations, injections, effects, locale: () => localeCall, released: () => released }
-}
-
-function treeText(node) {
-  if (node === null || node === undefined || typeof node === 'boolean') return ''
-  if (typeof node === 'string' || typeof node === 'number') return String(node)
-  if (Array.isArray(node)) return node.map(treeText).join(' ')
-  return treeText(node.children)
-}
-
-function interpolate(template, params = {}) {
-  return template.replace(/\{(\w+)\}/g, (match, key) => key in params ? String(params[key]) : match)
-}
-
-function findByClass(node, className) {
-  if (node === null || typeof node !== 'object') return null
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      const found = findByClass(child, className)
-      if (found !== null) return found
-    }
-    return null
+  return {
+    ctx,
+    registrations,
+    injections,
+    effects,
+    tabDefinitions,
+    dictionaries: () => dictionaries,
+    released: () => released,
   }
-  if (node.props?.className === className) return node
-  return findByClass(node.children, className)
 }
 
-function renderTool(context, react, options = {}) {
-  const registrations = context.registrations
-  const registration = registrations.find(item => item.options.key.endsWith(options.suffix ?? 'find_references'))
-    ?? registrations[0]
-  const english = context.locale().dictionaries.en
-  const t = (key, params) => interpolate(english[key], params)
-  const expanded = options.expanded ?? true
-  const props = {
-    t,
-    useDisclosure: () => ({ expanded, toggle() {} }),
-    callId: 'call-1',
-    toolName: registration.options.key,
-    phase: options.phase ?? 'result',
-    block: options.block ?? {
-      call: { argsRaw: '{"symbol":"Example.Type.Method"}' },
-      content: [{ type: 'text', text: '{"items":[{"file":"Example.cs","line":12}],"total":1}' }],
+function callNode(root) {
+  return { kind: 'tool-call', data: { root } }
+}
+
+function sampleSnapshot() {
+  const entries = [
+    ['one', callNode({
+      kind: 'tool-result',
+      callId: 'plan-call',
+      name: 'exit_plan_mode',
+      call: { name: 'exit_plan_mode', argsRaw: '{"plan":"line ONE\\nline TWO"}' },
+      content: [{ type: 'text', text: 'Plan approved - carry out the plan.' }],
       isError: false,
-      meta: null,
-    },
-    inspect: options.inspect,
+      subCalls: [],
+    })],
+    ['two', callNode({
+      kind: 'tool-result',
+      callId: 'json-call',
+      name: 'mcp__example__lookup',
+      call: { name: 'mcp__example__lookup', argsRaw: '{"symbol":"A.B"}' },
+      content: [{ type: 'text', text: '{"items":[{"file":"A.cs"}],"total":1}' }],
+      isError: false,
+      subCalls: [],
+    })],
+  ]
+  return {
+    order: entries.map(([key]) => key),
+    nodes: { get(key) { return entries.find(([candidate]) => candidate === key)?.[1] } },
   }
-  react.render(options.hooks ?? [])
-  return registration.component(props)
 }
 
-test('loads as a module-loader factory and registers every exact Roslyn tool', () => {
+function findAll(node, predicate, found = []) {
+  if (node === null || typeof node !== 'object') return found
+  if (Array.isArray(node)) {
+    for (const child of node) findAll(child, predicate, found)
+    return found
+  }
+  if (predicate(node)) found.push(node)
+  findAll(node.children, predicate, found)
+  return found
+}
+
+test('registers only a right-sidebar tab and its panel', () => {
   const environment = createEnvironment()
   assert.equal(environment.entry.id, 'dsh-toolview-fmt')
   const react = createReact()
@@ -158,125 +167,83 @@ test('loads as a module-loader factory and registers every exact Roslyn tool', (
     if (id === 'react') return react.api
     throw new Error(`Unexpected host module ${id}`)
   })
-  assert.deepEqual([...plugin.inject], ['slots', 'locale'])
+  assert.deepEqual([...plugin.inject], ['slots', 'locale', 'sidebarRightTabs'])
   const context = createPluginContext()
   plugin.apply(context.ctx)
 
-  assert.equal(context.registrations.length, 68)
-  assert.equal(new Set(targetNames).size, 68)
-  assert.deepEqual(context.registrations.map(item => item.options.key), [...targetNames])
-  for (const registration of context.registrations) {
-    assert.equal(registration.options.name, 'tool.call.toolview')
-    assert.equal(registration.options.priority, -10)
-    assert.equal(registration.options.locale, 'dsh-toolview-fmt')
-    assert.equal(registration.component, context.registrations[0].component)
-  }
-  assert.deepEqual(context.injections, targetNames.map(() => 'tool.call.toolview'))
+  assert.deepEqual(context.injections, ['sidebar.right.pane.tab'])
+  assert.equal(context.registrations.length, 1)
+  assert.equal(context.registrations[0].options.name, 'sidebar.right.pane.tab')
+  assert.equal(context.registrations[0].options.key, 'dsh-toolview-fmt')
+  assert.equal(context.registrations[0].options.locale, 'dsh-toolview-fmt')
+  assert.equal(context.registrations.some(item => item.options.name === 'tool.call.toolview'), false)
+  assert.equal(context.registrations.some(item => item.options.name === 'conversation.chat.node'), false)
+
+  assert.equal(context.tabDefinitions.length, 1)
+  const definition = context.tabDefinitions[0]
+  assert.equal(definition.id, 'dsh-toolview-fmt')
+  assert.equal(definition.kind, 'dsh-toolview-fmt')
+  assert.equal(definition.priority, 'extension')
+  assert.equal(definition.patterns, undefined)
+  assert.equal(definition.title(), 'Tool JSON')
+  assert.equal(definition.guide.length, 1)
+  assert.equal(definition.guide[0].id, 'tool-json')
+  assert.match(definition.guide[0].description(), /session/)
+
   assert.equal(environment.styles.length, 1)
-  assert.equal(context.locale().ns, 'dsh-toolview-fmt')
-  assert.deepEqual(Object.keys(context.locale().dictionaries.en).sort(), Object.keys(context.locale().dictionaries.zh).sort())
-  assert.notEqual(context.locale().dictionaries.zh.input, context.locale().dictionaries.en.input)
+  assert.equal(context.dictionaries().ns, 'dsh-toolview-fmt')
+  assert.deepEqual(
+    Object.keys(context.dictionaries().values.en).sort(),
+    Object.keys(context.dictionaries().values.zh).sort())
 
   for (const effect of context.effects) effect.cleanup()
   assert.equal(environment.styles[0].removed, true)
   assert.equal(context.released(), true)
+  assert.equal(definition.disposed, true)
+  assert.equal(context.registrations[0].disposed, true)
 })
 
-test('renders readable fields and raw text from the recorded payload', () => {
+test('renders the latest call by default and formats JSON without changing plain text', () => {
   const environment = createEnvironment()
   const react = createReact()
-  const plugin = environment.entry.factory(id => react.api)
+  const plugin = environment.entry.factory(() => react.api)
   const context = createPluginContext()
   plugin.apply(context.ctx)
+  const t = (key, params) => interpolate(context.dictionaries().values.en[key], params)
+  const component = context.registrations[0].component
+  const useChat = () => sampleSnapshot()
 
-  const readable = renderTool(context, react)
-  const readableText = treeText(readable)
-  assert.equal(readable.props['data-state'], 'completed')
-  for (const expected of ['Input', 'Output', 'symbol', 'Example.Type.Method', 'items', 'Array', '1 item', 'total', 'Readable', 'Raw']) {
-    assert.match(readableText, new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
-  }
-  assert.equal(readableText.includes('Example.cs'), false)
+  react.render()
+  const latest = component({ useChat, t })
+  const latestText = findAll(latest, node => node.type === 'pre').map(node => node.children.join(''))
+  assert.deepEqual(latestText, [
+    '{\n  "symbol": "A.B"\n}',
+    '{\n  "items": [\n    {\n      "file": "A.cs"\n    }\n  ],\n  "total": 1\n}',
+  ])
 
-  const expanded = renderTool(context, react, {
-    hooks: ['readable', '', true, 20, true, 20, true, 20, true, 20],
-  })
-  assert.match(treeText(expanded), /Example\.cs/)
-  assert.match(treeText(expanded), /line/)
-
-  const raw = renderTool(context, react, { hooks: ['raw'] })
-  const rawText = treeText(raw)
-  assert.equal(rawText.includes('{"symbol":"Example.Type.Method"}'), true)
-  assert.equal(rawText.includes('{"items":[{"file":"Example.cs","line":12}],"total":1}'), true)
+  react.render(['plan-call'])
+  const chosen = component({ useChat, t })
+  const chosenText = findAll(chosen, node => node.type === 'pre').map(node => node.children.join(''))
+  assert.deepEqual(chosenText, [
+    '{\n  "plan": "line ONE\\nline TWO"\n}',
+    'Plan approved - carry out the plan.',
+  ])
+  const select = findAll(chosen, node => node.type === 'select')[0]
+  assert.equal(select.props.value, 'plan-call')
+  assert.equal(findAll(select, node => node.type === 'option').length, 2)
 })
 
-test('renders collapsed, pending, empty, failed, and non-text states', () => {
+test('shows a minimal empty state when the session has no tool calls', () => {
   const environment = createEnvironment()
   const react = createReact()
-  const plugin = environment.entry.factory(id => react.api)
+  const plugin = environment.entry.factory(() => react.api)
   const context = createPluginContext()
   plugin.apply(context.ctx)
-
-  const collapsed = treeText(renderTool(context, react, { expanded: false }))
-  assert.match(collapsed, /Tool call/)
-  assert.equal(collapsed.includes('Input'), false)
-
-  const preparing = treeText(renderTool(context, react, {
-    phase: 'preparing',
-    block: { name: 'tool' },
-  }))
-  assert.match(preparing, /Preparing/)
-  assert.equal(preparing.includes('Input'), false)
-
-  const empty = treeText(renderTool(context, react, {
-    block: { call: { argsRaw: '{}' }, content: [], isError: false, meta: null },
-  }))
-  assert.match(empty, /No output recorded/)
-
-  const failed = treeText(renderTool(context, react, {
-    block: {
-      call: null,
-      content: [{ type: 'image', data: 'hidden' }],
-      isError: true,
-      error: { name: 'ToolError', code: 'DENIED', reason: 'Access denied' },
-    },
-  }))
-  for (const expected of ['Failed', 'Error', 'Access denied', 'Input is outside the loaded history', 'Non-text content: image']) {
-    assert.match(failed, new RegExp(expected))
-  }
-  assert.equal(failed.includes('hidden'), false)
-})
-
-test('copy controls write the recorded input and output text', async () => {
-  const environment = createEnvironment()
-  const react = createReact()
-  const plugin = environment.entry.factory(id => react.api)
-  const context = createPluginContext()
-  plugin.apply(context.ctx)
-  const input = '{"symbol":"Example.Type.Method"}'
-  const output = '{"items":[{"file":"Example.cs","line":12}],"total":1}'
-  const tree = renderTool(context, react, {
-    block: {
-      call: { argsRaw: input },
-      content: [{ type: 'text', text: output }],
-      isError: false,
-      meta: null,
-    },
-  })
-  const copyButtons = []
-  const collect = node => {
-    if (node === null || typeof node !== 'object') return
-    if (Array.isArray(node)) {
-      node.forEach(collect)
-      return
-    }
-    if (node.props?.className === 'dsh-toolview-fmt-copy') copyButtons.push(node)
-    collect(node.children)
-  }
-  collect(tree)
-  assert.equal(copyButtons.length, 2)
-  copyButtons[0].props.onClick()
-  copyButtons[1].props.onClick()
-  await new Promise(resolve => setImmediate(resolve))
-  assert.deepEqual(environment.clipboardWrites, [input, output])
-  assert.ok(findByClass(tree, 'dsh-toolview-fmt-toolbar'))
+  const t = key => context.dictionaries().values.en[key]
+  const component = context.registrations[0].component
+  react.render()
+  const tree = component({ useChat: () => ({ order: [], nodes: { get() {} } }), t })
+  assert.equal(findAll(tree, node => node.type === 'select').length, 0)
+  const notice = findAll(tree, node => node.type === 'p')[0]
+  assert.match(notice.children.join(''), /No tool calls in this session/)
 })

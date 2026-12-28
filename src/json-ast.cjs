@@ -52,7 +52,10 @@ class JsonParser {
     const char = this.text[this.pos]
     if (char === '{') return this.parseObject(depth)
     if (char === '[') return this.parseArray(depth)
-    if (char === '"') return { type: 'string', value: this.parseString() }
+    if (char === '"') {
+      const token = this.parseString()
+      return { type: 'string', value: token.value, raw: token.raw }
+    }
     if (char === '-' || (char >= '0' && char <= '9')) return this.parseNumber()
     if (this.text.startsWith('true', this.pos)) {
       this.pos += 4
@@ -85,7 +88,7 @@ class JsonParser {
       this.pos += 1
       this.skipWhitespace()
       const value = this.parseValue(depth + 1)
-      entries.push({ key, value })
+      entries.push({ key: key.value, keyRaw: key.raw, value })
       this.skipWhitespace()
       const next = this.text[this.pos]
       if (next === '}') {
@@ -131,9 +134,10 @@ class JsonParser {
       const code = this.text.charCodeAt(this.pos)
       if (code === 0x22) {
         this.pos += 1
-        if (!escaped) return this.text.slice(start + 1, this.pos - 1)
+        const raw = this.text.slice(start, this.pos)
+        if (!escaped) return { value: raw.slice(1, -1), raw }
         try {
-          return JSON.parse(this.text.slice(start, this.pos))
+          return { value: JSON.parse(raw), raw }
         } catch {
           return this.fail('invalid')
         }

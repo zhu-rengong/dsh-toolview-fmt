@@ -35,3 +35,16 @@ The view layer adds one case for clipping a large plain-text output to its immed
 | Case | ns/op | ops/s |
 | --- | ---: | ---: |
 | clip large plain output | 71 | 14,119,439 |
+
+## Standalone viewer 0.4.0
+
+Recorded on 2026-12-28 with the same Node version, machine, and harness. The viewer replaces the earlier clipping case with JSON formatting and session-call collection:
+
+| Case | ns/op | ops/s |
+| --- | ---: | ---: |
+| format reference result | 265,054 | 3,773 |
+| format large nested array | 6,241,352 | 160 |
+| leave plain text unchanged | 6,400 | 156,253 |
+| collect 100 viewer calls | 376,368 | 2,657 |
+
+The plain-text case returns before formatting. The reference and nested-array cases include validation, parsing, and whitespace-only formatting.
