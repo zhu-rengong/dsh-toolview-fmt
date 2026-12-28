@@ -270,6 +270,23 @@ test('offers three independent pane modes with a separate YAML preview action', 
   assert.match(treeText(card), /exit_plan_mode · line ONE/)
   assert.equal(findAll(card, node => node.type === 'svg').length > 0, true)
 
+  react.render()
+  const defaultExpanded = plan.component({
+    t,
+    phase: 'result',
+    block,
+    callId: 'plan-call',
+    toolName: 'exit_plan_mode',
+    useDisclosure: () => ({ expanded: true, toggle() {} }),
+  })
+  assert.equal(
+    findAll(defaultExpanded, node => node.props.className === 'dsh-toolview-fmt-io-text')
+      .map(node => rawText(node))[0],
+    'plan: |2-\n  line ONE\n  line TWO')
+  assert.deepEqual(
+    findAll(defaultExpanded, node => node.props.role === 'radio').map(node => node.props['aria-checked']),
+    [false, false, true])
+
   const modes = { input: 'raw', output: 'raw' }
   react.render([modes])
   const expanded = plan.component({

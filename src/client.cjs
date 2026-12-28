@@ -187,7 +187,7 @@ function ToolCard(props) {
   const expandable = (raw.input.availability === 'recorded' && raw.input.raw !== '')
     || (raw.output.availability === 'recorded' && raw.output.text !== '')
   const open = expanded && expandable
-  const [modes, setModes] = React.useState({ input: 'raw', output: 'raw' })
+  const [modes, setModes] = React.useState({ input: 'yaml', output: 'yaml' })
   const caches = React.useRef({
     input: { source: null, formatted: null, yaml: null },
     output: { source: null, formatted: null, yaml: null },

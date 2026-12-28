@@ -12,7 +12,7 @@ Expanding shows the native-style input and output code surface: a fixed label gu
 
 Input and output are evaluated independently. A pane whose whole text parses as JSON receives two controls at its right:
 
-- A text-only selector: Pretty, Raw, YAML. Raw is the initial mode. Pretty formats the JSON, Raw shows the recorded text, and YAML converts that pane to inline YAML. The selected item is highlighted with the host theme's primary text color; other items use the secondary color. There is no pill, border, or filled track.
+- A text-only selector: Pretty, Raw, YAML. YAML is the initial mode. Pretty formats the JSON, Raw shows the recorded text, and YAML converts that pane to inline YAML. The selected item is highlighted with the host theme's primary text color; other items use the secondary color. There is no pill, border, or filled track.
 - A YAML preview icon with no visible label. It opens the dialog for that pane and never changes the inline mode.
 
 The controls are mutually exclusive within the selector; no control is disabled in another mode. Switching is immediate and keeps each pane independent. JSON validation runs when the card is expanded. Pretty JSON and YAML are generated only when first selected; preview YAML is generated on click. There is no configured size limit.
