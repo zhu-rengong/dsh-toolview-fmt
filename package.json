@@ -1,6 +1,6 @@
 {
   "name": "dsh-toolview-fmt",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "A DSH plugin for readable tool-call input and text output.",
   "type": "module",

@@ -126,10 +126,12 @@ class JsonParser {
     const start = this.pos
     if (this.text.charCodeAt(this.pos) !== 0x22) this.fail('invalid')
     this.pos += 1
+    let escaped = false
     while (this.pos < this.length) {
       const code = this.text.charCodeAt(this.pos)
       if (code === 0x22) {
         this.pos += 1
+        if (!escaped) return this.text.slice(start + 1, this.pos - 1)
         try {
           return JSON.parse(this.text.slice(start, this.pos))
         } catch {
@@ -137,6 +139,7 @@ class JsonParser {
         }
       }
       if (code === 0x5c) {
+        escaped = true
         this.pos += 2
         continue
       }

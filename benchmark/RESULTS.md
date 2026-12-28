@@ -15,3 +15,15 @@ Harness: 100 ms warmup, 7 samples of at least 180 ms each; values are medians.
 | parse large nested array | 3,880,551 | 258 |
 | build JSON result model | 208,335 | 4,800 |
 | build plain-text result model | 8,392 | 119,159 |
+
+## Optimization 0.2.1
+
+Same machine, Node version, command, and harness settings. The optimized parser skips `JSON.parse` for strings that contain no escape sequences. Two regex-based scanning variants were measured and rejected because both were slower than direct character scanning.
+
+| Case | Baseline ns/op | Optimized ns/op | Speedup |
+| --- | ---: | ---: | ---: |
+| parse input object | 563 | 326 | 1.73× |
+| parse reference result | 213,502 | 121,138 | 1.76× |
+| parse large nested array | 3,880,551 | 1,853,893 | 2.09× |
+| build JSON result model | 208,335 | 122,901 | 1.70× |
+| build plain-text result model | 8,392 | 9,133 | no material gain |

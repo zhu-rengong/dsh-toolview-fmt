@@ -26,6 +26,27 @@ test('decodes escaped strings and accepts every JSON root type', () => {
   assert.equal(parseJsonAst('null').root.value, null)
 })
 
+test('matches native JSON decoding for escaped and unescaped strings', () => {
+  const values = [
+    'plain',
+    'with "quotes"',
+    'back\\slash',
+    'line\nbreak',
+    '\u0000',
+    '\u4e2d\u6587',
+    '\ud83d\ude00',
+    'a/b',
+    "'single'",
+  ]
+  for (const value of values) {
+    const text = JSON.stringify({ value })
+    const parsed = parseJsonAst(text)
+    assert.equal(parsed.ok, true, text)
+    assert.equal(parsed.root.entries[0].value.value, value)
+    assert.equal(parsed.root.entries[0].value.value, JSON.parse(text).value)
+  }
+})
+
 test('rejects malformed JSON without executing it', () => {
   const malformed = [
     '',
