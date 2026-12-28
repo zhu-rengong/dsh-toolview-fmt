@@ -11,6 +11,7 @@ const bundle = fs.readFileSync(path.join(__dirname, '..', 'client.js'), 'utf8')
 
 function createEnvironment() {
   const styles = []
+  const clipboardWrites = []
   const document = {
     createElement(tag) {
       return {
@@ -24,10 +25,15 @@ function createEnvironment() {
     },
     head: { appendChild(element) { styles.push(element) } },
   }
+  const navigator = {
+    clipboard: {
+      async writeText(text) { clipboardWrites.push(text) },
+    },
+  }
   let entry
   const window = { __ModuleLoader__: { load(value) { entry = value } } }
-  vm.runInNewContext(bundle, { window, document })
-  return { document, entry, styles }
+  vm.runInNewContext(bundle, { window, document, navigator })
+  return { document, entry, styles, clipboardWrites }
 }
 
 function createReact() {
@@ -104,6 +110,19 @@ function treeText(node) {
 
 function interpolate(template, params = {}) {
   return template.replace(/\{(\w+)\}/g, (match, key) => key in params ? String(params[key]) : match)
+}
+
+function findByClass(node, className) {
+  if (node === null || typeof node !== 'object') return null
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findByClass(child, className)
+      if (found !== null) return found
+    }
+    return null
+  }
+  if (node.props?.className === className) return node
+  return findByClass(node.children, className)
 }
 
 function renderTool(context, react, options = {}) {
@@ -225,4 +244,39 @@ test('renders collapsed, pending, empty, failed, and non-text states', () => {
     assert.match(failed, new RegExp(expected))
   }
   assert.equal(failed.includes('hidden'), false)
+})
+
+test('copy controls write the recorded input and output text', async () => {
+  const environment = createEnvironment()
+  const react = createReact()
+  const plugin = environment.entry.factory(id => react.api)
+  const context = createPluginContext()
+  plugin.apply(context.ctx)
+  const input = '{"symbol":"Example.Type.Method"}'
+  const output = '{"items":[{"file":"Example.cs","line":12}],"total":1}'
+  const tree = renderTool(context, react, {
+    block: {
+      call: { argsRaw: input },
+      content: [{ type: 'text', text: output }],
+      isError: false,
+      meta: null,
+    },
+  })
+  const copyButtons = []
+  const collect = node => {
+    if (node === null || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      node.forEach(collect)
+      return
+    }
+    if (node.props?.className === 'dsh-toolview-fmt-copy') copyButtons.push(node)
+    collect(node.children)
+  }
+  collect(tree)
+  assert.equal(copyButtons.length, 2)
+  copyButtons[0].props.onClick()
+  copyButtons[1].props.onClick()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(environment.clipboardWrites, [input, output])
+  assert.ok(findByClass(tree, 'dsh-toolview-fmt-toolbar'))
 })

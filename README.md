@@ -2,6 +2,10 @@
 
 `dsh-toolview-fmt` presents input and text output of Roslyn MCP tool calls as readable fields while keeping recorded text available.
 
+## Install
+
+Run `npm run build`, then choose **Plugins → Add plugin** in DSH and provide the absolute path to this directory, or pass that path to the plugin manager's `install_bundle` action. The plugin applies immediately and persists in the current profile.
+
 ## Behavior
 
 - Targeted tool calls open into readable and raw views for input and output.
