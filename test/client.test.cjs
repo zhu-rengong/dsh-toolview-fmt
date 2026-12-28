@@ -181,6 +181,20 @@ function treeText(node) {
   return treeText(node.children)
 }
 
+function rawText(node) {
+  if (node === null || node === undefined || typeof node === 'boolean') return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(rawText).join('')
+  return rawText(node.children)
+}
+
+function hasToken(node, suffix) {
+  return findAll(node, item =>
+    typeof item.props.className === 'string'
+    && item.props.className.split(' ').includes(`dsh-toolview-fmt-token-${suffix}`)
+  ).length > 0
+}
+
 function setup() {
   const environment = createEnvironment()
   const react = createReact()
@@ -268,13 +282,18 @@ test('offers three independent pane modes with a separate YAML preview action', 
     inspect() {},
   })
   let texts = findAll(expanded, node => node.props.className === 'dsh-toolview-fmt-io-text')
-    .map(node => node.children.join(''))
+    .map(node => rawText(node))
   assert.deepEqual(texts, [
     '{"plan":"line ONE\\nline TWO"}',
     'Plan approved - carry out the plan.',
   ])
+  const rawNodes = findAll(expanded, node => node.props.className === 'dsh-toolview-fmt-io-text')
+  assert.equal(hasToken(rawNodes[0], 'key'), true)
+  assert.equal(hasToken(rawNodes[0], 'string'), true)
+  assert.equal(hasToken(rawNodes[0], 'punctuation'), true)
+  assert.equal(hasToken(rawNodes[1], 'string'), false)
   let radios = findAll(expanded, node => node.props.role === 'radio')
-  assert.deepEqual(radios.map(node => [node.children.join(''), node.props['aria-checked']]), [
+  assert.deepEqual(radios.map(node => [rawText(node), node.props['aria-checked']]), [
     ['Pretty', false],
     ['Raw', true],
     ['YAML', false],
@@ -294,8 +313,9 @@ test('offers three independent pane modes with a separate YAML preview action', 
     useDisclosure: () => ({ expanded: true, toggle() {} }),
   })
   texts = findAll(formatted, node => node.props.className === 'dsh-toolview-fmt-io-text')
-    .map(node => node.children.join(''))
+    .map(node => rawText(node))
   assert.equal(texts[0], '{\n  "plan": "line ONE\\nline TWO"\n}')
+  assert.equal(hasToken(findAll(formatted, node => node.props.className === 'dsh-toolview-fmt-io-text')[0], 'key'), true)
   radios = findAll(formatted, node => node.props.role === 'radio')
   assert.deepEqual(radios.map(node => node.props['aria-checked']), [true, false, false])
 
@@ -310,8 +330,10 @@ test('offers three independent pane modes with a separate YAML preview action', 
     useDisclosure: () => ({ expanded: true, toggle() {} }),
   })
   texts = findAll(inlineYaml, node => node.props.className === 'dsh-toolview-fmt-io-text')
-    .map(node => node.children.join(''))
+    .map(node => rawText(node))
   assert.equal(texts[0], 'plan: |2-\n  line ONE\n  line TWO')
+  assert.equal(hasToken(findAll(inlineYaml, node => node.props.className === 'dsh-toolview-fmt-io-text')[0], 'key'), true)
+  assert.equal(hasToken(findAll(inlineYaml, node => node.props.className === 'dsh-toolview-fmt-io-text')[0], 'literal'), true)
   radios = findAll(inlineYaml, node => node.props.role === 'radio')
   assert.deepEqual(radios.map(node => node.props['aria-checked']), [false, false, true])
   assert.equal(findAll(inlineYaml, node => node.props.className === 'dsh-toolview-fmt-preview-action').length, 1)
@@ -326,12 +348,14 @@ test('offers three independent pane modes with a separate YAML preview action', 
   await new Promise(resolve => setTimeout(resolve, 15))
   react.render()
   const ready = overlay.component({ t })
-  assert.deepEqual(findAll(ready, node => node.type === 'pre').map(node => node.children.join('')), [
+  assert.deepEqual(findAll(ready, node => node.type === 'pre').map(node => rawText(node)), [
     'plan: |2-\n  line ONE\n  line TWO',
   ])
   assert.match(treeText(ready), /Input YAML/)
   assert.match(treeText(ready), /exit_plan_mode/)
   assert.equal(treeText(ready).includes('Plan approved'), false)
+  assert.equal(hasToken(ready, 'key'), true)
+  assert.equal(hasToken(ready, 'literal'), true)
   findAll(ready, node => node.type === 'button' && node.props.className === 'dsh-toolview-fmt-close')[0].props.onClick()
   react.render()
   assert.equal(overlay.component({ t }), null)
@@ -350,7 +374,7 @@ test('offers three independent pane modes with a separate YAML preview action', 
     inspect() {},
   })
   texts = findAll(both, node => node.props.className === 'dsh-toolview-fmt-io-text')
-    .map(node => node.children.join(''))
+    .map(node => rawText(node))
   assert.deepEqual(texts, [
     '{"symbol":"A.B"}',
     'items:\n  - file: A.cs\ntotal: 1',
@@ -369,7 +393,7 @@ test('offers three independent pane modes with a separate YAML preview action', 
   await new Promise(resolve => setTimeout(resolve, 15))
   react.render()
   const outputReady = overlay.component({ t })
-  assert.deepEqual(findAll(outputReady, node => node.type === 'pre').map(node => node.children.join('')), [
+  assert.deepEqual(findAll(outputReady, node => node.type === 'pre').map(node => rawText(node)), [
     'items:\n  - file: A.cs\ntotal: 1',
   ])
   assert.match(treeText(outputReady), /Output YAML/)

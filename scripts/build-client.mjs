@@ -22,6 +22,7 @@ const sourceFiles = [
   'card-model.cjs',
   'choice-switch.cjs',
   'client.cjs',
+  'highlight.cjs',
   'json-ast.cjs',
   'preview-store.cjs',
   'viewer-model.cjs',

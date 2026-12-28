@@ -105,3 +105,16 @@ Measured with the same environment and harness:
 | collect 100 viewer calls | 8,554 | 116,898 |
 
 Pane analysis only parses and validates. Pretty JSON and YAML are generated on demand by the selected control.
+
+## Syntax-colored text 0.9.0
+
+Same environment and harness:
+
+| Case | ns/op | ops/s |
+| --- | ---: | ---: |
+| tokenize raw reference JSON | 168,430 | 5,937 |
+| tokenize pretty reference JSON | 364,082 | 2,747 |
+| tokenize large JSON array | 3,717,720 | 269 |
+| tokenize method-source YAML | 58,438 | 17,112 |
+
+Tokenization runs once per displayed text and language, is cached in the view, and is lossless: concatenating all tokens reproduces the input.

@@ -19,6 +19,10 @@ The controls are mutually exclusive within the selector; no control is disabled 
 
 The selector is a generic option-list component driven by an options array, with roving focus and arrow, Home, and End navigation. Adding a fourth or fifth state only needs another option entry.
 
+## Syntax colors
+
+Valid JSON in Pretty or Raw, inline YAML, and the YAML preview use syntax coloring from the host's existing `--shiki-token-*` variables. Keys, strings, numbers, keywords, punctuation, literal blocks, and comments map to the existing light and dark theme palette; no fixed color values are added. Raw mode remains character-for-character identical and only gains color spans. Plain text stays uncolored. Failed output keeps the semantic error color, and selecting or copying text still yields the original characters.
+
 ## Boundaries
 
 DSH does not expose a button seat inside the existing generic ToolRow. The plugin reproduces that row using public slots, host tokens, and host icon geometry under its own class names. It does not import host UI components or modify session data. Dedicated cards and auto-denied review rows bypass this view entirely.

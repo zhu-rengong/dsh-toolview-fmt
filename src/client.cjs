@@ -4,6 +4,7 @@ const React = require('react')
 const { createChoiceSwitch } = require('./choice-switch.cjs')
 const { createPreviewStore } = require('./preview-store.cjs')
 const { analyzeCall, callSummary, prettyJson, variantFor } = require('./card-model.cjs')
+const { tokenizeJson, tokenizeYaml } = require('./highlight.cjs')
 const { callState, collectToolCalls, readCallRaw } = require('./viewer-model.cjs')
 const { formatYamlText } = require('./yaml-format.cjs')
 const dictionaries = require('./locale-data.cjs')
@@ -131,6 +132,19 @@ function paneText(pane, mode, cache) {
   return cache.yaml
 }
 
+function HighlightedText({ text, language }) {
+  const tokens = React.useMemo(
+    () => language === 'json' ? tokenizeJson(text) : tokenizeYaml(text),
+    [language, text])
+  return h(React.Fragment, null, tokens.map((token, index) =>
+    token.type === 'plain'
+      ? token.text
+      : h('span', {
+        key: index,
+        className: `dsh-toolview-fmt-token dsh-toolview-fmt-token-${token.type}`,
+      }, token.text)))
+}
+
 function IOPane({ direction, pane, mode, onModeChange, toolName, t, failed, cache }) {
   const title = direction === 'input' ? t('input') : t('output')
   const options = [
@@ -138,12 +152,14 @@ function IOPane({ direction, pane, mode, onModeChange, toolName, t, failed, cach
     { value: 'raw', label: t('modeRaw') },
     { value: 'yaml', label: t('modeYaml') },
   ]
+  const text = paneText(pane, mode, cache)
+  const language = pane.canYaml ? (mode === 'yaml' ? 'yaml' : 'json') : null
   return h('div', { className: 'dsh-toolview-fmt-io-section', 'data-pane': direction },
     h('span', { className: 'dsh-toolview-fmt-io-label' }, title),
     h('span', {
       className: 'dsh-toolview-fmt-io-text',
       'data-error': failed || undefined,
-    }, paneText(pane, mode, cache)),
+    }, language === null ? text : h(HighlightedText, { text, language })),
     pane.canYaml
       ? h('div', { className: 'dsh-toolview-fmt-pane-tools' },
         h(ChoiceSwitch, {
@@ -327,7 +343,7 @@ function PreviewOverlay({ t }) {
     content = h('pre', {
       className: 'dsh-toolview-fmt-yaml',
       'aria-label': direction,
-    }, preview.result)
+    }, h(HighlightedText, { text: preview.result, language: 'yaml' }))
   }
 
   return h('div', {

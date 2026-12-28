@@ -10,6 +10,7 @@
 - Each pane is checked independently. Only a pane that is one valid JSON document gets controls: a text-only selector with `Pretty`, `Raw`, and `YAML`, plus an icon-only button that opens the YAML preview.
 - The selected mode is indicated by highlighted text using the host theme's primary text color. Unselected options use secondary text; neither text options nor the preview icon use pills, borders, or filled backgrounds.
 - `Raw` is selected by default. `Pretty` shows indented JSON, `Raw` shows the recorded text, and `YAML` shows that pane inline as YAML.
+- JSON in `Raw` and `Pretty`, inline YAML, and the YAML preview are syntax-colored. Colors come from the host's existing `--shiki-token-*` variables, so light and dark themes switch automatically. Text characters, whitespace, and copying are unchanged.
 - The preview icon always opens the full YAML for that pane alone. It does not change the selected inline mode.
 - Plain text, invalid JSON, and mixed JSON/text keep their original presentation and have no controls. Multiple output text blocks are judged as the whole displayed output.
 - JSON formatting and YAML conversion happen only after the relevant mode is chosen or the preview is opened. There is no configured length, node, or output limit. Closing the preview discards it.

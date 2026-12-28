@@ -4,7 +4,8 @@ const os = require('node:os')
 const { performance } = require('node:perf_hooks')
 const { benchmark } = require('./harness.cjs')
 const { parseJsonAst } = require('../src/json-ast.cjs')
-const { analyzeCall } = require('../src/card-model.cjs')
+const { analyzeCall, prettyJson } = require('../src/card-model.cjs')
+const { tokenizeJson, tokenizeYaml } = require('../src/highlight.cjs')
 const { formatYamlText } = require('../src/yaml-format.cjs')
 const { collectToolCalls } = require('../src/viewer-model.cjs')
 const methodSourceFixture = require('../test/fixtures/get-method-source.json')
@@ -34,6 +35,8 @@ const largeArray = JSON.stringify(Array.from({ length: 2000 }, (_, index) => ({
   nested: { score: index * 1.25, tags: ['one', 'two'] },
 })))
 const plainText = 'Build succeeded.\nWarnings: 0\nErrors: 0\n'.repeat(4000)
+const prettyReferences = prettyJson(parseJsonAst(references).root)
+const methodYaml = formatYamlText(JSON.stringify(methodSourceFixture.result))
 const methodBlock = {
   kind: 'tool-result',
   callId: 'method-source',
@@ -81,6 +84,10 @@ const cases = [
   ['format large nested array to YAML', () => formatYamlText(largeArray)],
   ['leave plain text unchanged', () => formatYamlText(plainText)],
   ['format method-source result to YAML', () => formatYamlText(JSON.stringify(methodSourceFixture.result))],
+  ['tokenize raw reference JSON', () => tokenizeJson(references)],
+  ['tokenize pretty reference JSON', () => tokenizeJson(prettyReferences)],
+  ['tokenize large JSON array', () => tokenizeJson(largeArray)],
+  ['tokenize method-source YAML', () => tokenizeYaml(methodYaml)],
   ['analyze method-source input and output panes', () => analyzeCall(methodBlock)],
   ['format method-source input to YAML', () => formatYamlText(JSON.stringify(methodSourceFixture.arguments))],
   ['collect 100 viewer calls', () => collectToolCalls(viewerData)],

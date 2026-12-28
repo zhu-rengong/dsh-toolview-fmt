@@ -235,6 +235,38 @@
   color: var(--dsw-alias-state-error-primary);
 }
 
+.dsh-toolview-fmt-token-key {
+  color: var(--shiki-token-function, currentColor);
+}
+
+.dsh-toolview-fmt-token-string {
+  color: var(--shiki-token-string, currentColor);
+}
+
+.dsh-toolview-fmt-token-number {
+  color: var(--shiki-token-constant, currentColor);
+}
+
+.dsh-toolview-fmt-token-keyword {
+  color: var(--shiki-token-keyword, currentColor);
+}
+
+.dsh-toolview-fmt-token-punctuation {
+  color: var(--shiki-token-punctuation, currentColor);
+}
+
+.dsh-toolview-fmt-token-literal {
+  color: var(--shiki-token-string-expression, currentColor);
+}
+
+.dsh-toolview-fmt-token-comment {
+  color: var(--shiki-token-comment, currentColor);
+}
+
+.dsh-toolview-fmt-io-text[data-error] .dsh-toolview-fmt-token {
+  color: inherit;
+}
+
 .dsh-toolview-fmt-io-divider {
   grid-column: 1 / -1;
   height: 0.5px;
