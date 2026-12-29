@@ -2,6 +2,8 @@
 
 This plugin adds display controls to calls that use DSH's generic card. Dedicated built-in and third-party cards remain unchanged.
 
+It can optionally make the same JSON available to the model as formatted JSON or YAML. Display and model formatting are separate choices.
+
 ## Row and panes
 
 The generic row follows the native presentation: a 24px process row with the tool icon, localized title, separator dot, argument summary, and hover chevron. Running rows use native text shimmer, failed rows use the error color, and stopped rows use the warning color. No outer border or background surrounds the row.
@@ -26,3 +28,11 @@ Valid JSON in Pretty or Raw, inline YAML, and the YAML preview use syntax colori
 ## Boundaries
 
 DSH does not expose a button seat inside the existing generic ToolRow. The plugin reproduces that row using public slots, host tokens, and host icon geometry under its own class names. It does not import host UI components or modify session data. Dedicated cards and auto-denied review rows bypass this view entirely.
+
+## Model-facing results
+
+The plugin row accepts `modelOutput: off | json | yaml`, defaulting to `off`. When enabled, a successful direct tool call whose entire result is one text block holding one valid JSON document is rewritten before the model sees it. Tool inputs, error results, mixed content, `run_code` sub-dispatches, and tools with their own content finalization are unchanged.
+
+Formatted JSON preserves key order, duplicate keys, escapes, and original number spelling. YAML conversion is limited to documents whose values can be represented without ambiguity; duplicate keys, unsafe numbers, and unrepresentable Unicode leave the original text intact. Conversion uses iterative parsing and traversal, so valid documents are not skipped for being large or deeply nested and no artificial size limit exists.
+
+The rewritten content is the canonical result: the model, session log, and generic card all receive it. It is not a separate model-only copy. With `yaml` selected, a generic output pane contains YAML and no longer offers the JSON pane selector. Changes affect future calls only, and downstream DSH policies can still replace or truncate the result.

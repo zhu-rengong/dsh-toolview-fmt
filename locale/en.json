@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Tool YAML preview",
-    "description": "Adds a native-style pretty, raw, and YAML selector, syntax colors using the DSH theme, and one-pane YAML preview to generic tool cards without changing dedicated cards.",
+    "description": "Adds pretty, raw, and YAML controls and previews to generic tool cards, and can format valid JSON tool results for the model without changing dedicated cards.",
     "detail": "docs/DETAIL.md"
   }
 }

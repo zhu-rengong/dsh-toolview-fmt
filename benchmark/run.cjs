@@ -7,6 +7,7 @@ const { parseJsonAst } = require('../src/json-ast.cjs')
 const { analyzeCall, prettyJson } = require('../src/card-model.cjs')
 const { tokenizeJson, tokenizeYaml } = require('../src/highlight.cjs')
 const { formatYamlText } = require('../src/yaml-format.cjs')
+const { formatJsonForModel } = require('../src/model-output.cjs')
 const { collectToolCalls } = require('../src/viewer-model.cjs')
 const methodSourceFixture = require('../test/fixtures/get-method-source.json')
 
@@ -37,6 +38,7 @@ const largeArray = JSON.stringify(Array.from({ length: 2000 }, (_, index) => ({
 const plainText = 'Build succeeded.\nWarnings: 0\nErrors: 0\n'.repeat(4000)
 const prettyReferences = prettyJson(parseJsonAst(references).root)
 const methodYaml = formatYamlText(JSON.stringify(methodSourceFixture.result))
+const deepJson = `${'['.repeat(5000)}0${']'.repeat(5000)}`
 const methodBlock = {
   kind: 'tool-result',
   callId: 'method-source',
@@ -90,6 +92,13 @@ const cases = [
   ['tokenize method-source YAML', () => tokenizeYaml(methodYaml)],
   ['analyze method-source input and output panes', () => analyzeCall(methodBlock)],
   ['format method-source input to YAML', () => formatYamlText(JSON.stringify(methodSourceFixture.arguments))],
+  ['model: format reference result as JSON', () => formatJsonForModel(references, 'json')],
+  ['model: format reference result as YAML', () => formatJsonForModel(references, 'yaml')],
+  ['model: format large nested array as JSON', () => formatJsonForModel(largeArray, 'json')],
+  ['model: format large nested array as YAML', () => formatJsonForModel(largeArray, 'yaml')],
+  ['model: format method-source result as YAML', () => formatJsonForModel(JSON.stringify(methodSourceFixture.result), 'yaml')],
+  ['model: format deeply nested arrays as YAML', () => formatJsonForModel(deepJson, 'yaml')],
+  ['model: leave plain text unchanged', () => formatJsonForModel(plainText, 'json')],
   ['collect 100 viewer calls', () => collectToolCalls(viewerData)],
 ]
 

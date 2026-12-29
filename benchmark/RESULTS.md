@@ -118,3 +118,19 @@ Same environment and harness:
 | tokenize method-source YAML | 58,438 | 17,112 |
 
 Tokenization runs once per displayed text and language, is cached in the view, and is lossless: concatenating all tokens reproduces the input.
+
+## Model-facing results 0.10.0
+
+Recorded on 2026-12-29 with Node `v24.22.3` on Windows x64, Intel Xeon E5-2690 v4. Command: `npm run bench`. The same 100 ms warmup, 7 samples of at least 180 ms, and median reporting apply.
+
+| Case | ns/op | ops/s |
+| --- | ---: | ---: |
+| model: format reference result as JSON | 339,504 | 2,945 |
+| model: format reference result as YAML | 665,761 | 1,502 |
+| model: format large nested array as JSON | 8,682,314 | 115 |
+| model: format large nested array as YAML | 12,153,507 | 82 |
+| model: format method-source result as YAML | 127,253 | 7,858 |
+| model: format deeply nested arrays as YAML | 1,598,593 | 626 |
+| model: leave plain text unchanged | 6,700 | 149,247 |
+
+The model path performs its own iterative parse and conservative YAML safety checks, so it is slower than the human preview path, which uses the older recursive formatter and relaxes YAML uniqueness and number constraints. The deeply nested case is 5,000 nested arrays: it completes without recursion. The plain-text case still pays for strict JSON validation and returns no conversion.

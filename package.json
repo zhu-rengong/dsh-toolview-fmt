@@ -1,8 +1,8 @@
 {
   "name": "dsh-toolview-fmt",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "private": true,
-  "description": "Adds native-style three-state JSON/YAML controls, syntax colors, and YAML preview to generic tool cards.",
+  "description": "Adds JSON/YAML preview controls to generic tool cards and optionally formats valid JSON tool results before the model reads them.",
   "type": "module",
   "exports": {
     ".": "./index.js",
@@ -20,6 +20,7 @@
   "files": [
     "index.js",
     "client.js",
+    "src/model-output.cjs",
     "cordis.patch.yml",
     "locale",
     "docs",
@@ -46,5 +47,8 @@
   },
   "devDependencies": {
     "yaml": "^2.9.1"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "~3.21.0"
   }
 }

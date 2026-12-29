@@ -1,3 +1,5 @@
 - insert:
     - id: dsh-toolview-fmt
       name: dsh-toolview-fmt
+      config:
+        modelOutput: off

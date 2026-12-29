@@ -2,6 +2,8 @@
 
 `dsh-toolview-fmt` adds native-style display controls to generic tool cards while leaving dedicated cards untouched. Each JSON input or output pane gets a three-state display selector and a separate YAML preview button.
 
+It can also format selected tool results before the model reads them. Display choices and model-facing formatting are independent: the controls never change what the model receives, and the model setting never changes tool inputs.
+
 ## Behavior
 
 - The plugin only presents tools that have no dedicated built-in or third-party card. It discovers tool names from the current session and registers its view with a priority that lets every dedicated view win.
@@ -19,6 +21,26 @@
 The generic row is reproduced from host design tokens and geometry because DSH exposes no hook to insert a control into its existing ToolRow. No host components are imported and dedicated cards are never replaced.
 
 The selector is a reusable option-list component. Its keyboard navigation, selection semantics, and text highlighting work for any number of options, so adding a fourth or fifth state only requires adding an entry to the option list.
+
+## Model-facing output
+
+Set `modelOutput` on the `dsh-toolview-fmt` plugin row. The default is `off`.
+
+```yaml
+- insert:
+    - id: dsh-toolview-fmt
+      name: dsh-toolview-fmt
+      config:
+        modelOutput: json
+```
+
+`json` formats with two-space indentation. `yaml` converts to block-style YAML. There are no size, node, or depth limits and no truncation by this plugin. The setting applies to future calls for all agents in the profile; completed outputs and tool inputs are unchanged.
+
+Only a successful, model-direct call is eligible. Its final content must be exactly one text block containing one complete JSON document. Calls inside `run_code`, tools that own final content through `finalizeContent`, errors, mixed content, and other text are left untouched.
+
+The formatted text is the final canonical tool result. The model reads it, and the same text is stored in the session log and shown by generic cards. Selecting `yaml` can therefore remove the JSON pane controls for that call, because the recorded text is now YAML rather than JSON. Dedicated cards continue to use their structured values. Turning the setting off does not rewrite earlier results.
+
+`json` changes only whitespace: key order, duplicate keys, escapes, and the original spelling of every number are preserved. `yaml` is used only when the document can be represented without duplicate keys, ambiguous scalar types, or lossy Unicode and numeric values; otherwise the original text stays unchanged. Post-execute policies registered by DSH still take precedence and may truncate or replace the result after this plugin runs.
 
 ## Install
 
@@ -39,4 +61,4 @@ npm run build
 npm run bench
 ```
 
-`yaml` is a development-only dependency used to validate generated YAML. The browser bundle remains dependency-free. `npm test` builds the self-contained `client.js` artifact before running tests. Run `npm run build` after changing source modules, messages, or styles.
+`yaml` is a development-only dependency used to validate generated YAML. The browser bundle remains dependency-free. The host uses Schemastery for its validated plugin configuration. `npm test` builds the self-contained `client.js` artifact before running tests. Run `npm run build` after changing source modules, messages, or styles.
