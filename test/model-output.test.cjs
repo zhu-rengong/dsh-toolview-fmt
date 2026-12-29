@@ -3,7 +3,14 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const YAML = require('yaml')
-const { formatJsonForModel, parseJson, prettyJson, yamlFromAst } = require('../src/model-output.cjs')
+const { formatJsonForOrder, parseJson, prettyJson, yamlFromAst } = require('../src/model-output.cjs')
+
+const JSON_FIRST = ['json', 'yaml', 'raw']
+const YAML_ONLY = ['yaml', 'raw', 'json']
+
+function formatCase(text, mode) {
+  return formatJsonForOrder(text, mode === 'json' ? JSON_FIRST : YAML_ONLY)
+}
 
 function parseYaml(text) {
   return YAML.parse(text, null, { version: '1.2', uniqueKeys: true })
@@ -11,7 +18,7 @@ function parseYaml(text) {
 
 test('pretty JSON preserves key order, duplicate keys, escapes, and number spelling', () => {
   const input = '{ "b" : 1 , "a" : 123456789012345678901234567890 , "b" : -0 , "text" : "\\u4e2d\\n" , "exp" : 1e400 }'
-  const pretty = formatJsonForModel(input, 'json')
+  const pretty = formatCase(input, 'json')
   assert.equal(pretty, [
     '{',
     '  "b": 1,',
@@ -21,7 +28,7 @@ test('pretty JSON preserves key order, duplicate keys, escapes, and number spell
     '  "exp": 1e400',
     '}',
   ].join('\n'))
-  assert.equal(formatJsonForModel(pretty, 'json'), pretty)
+  assert.equal(formatCase(pretty, 'json'), pretty)
   const tree = parseJson(pretty)
   assert.deepEqual(tree.entries.map(entry => entry.key), ['b', 'a', 'b', 'text', 'exp'])
   assert.equal(tree.entries[1].value.raw, '123456789012345678901234567890')
@@ -29,16 +36,16 @@ test('pretty JSON preserves key order, duplicate keys, escapes, and number spell
 })
 
 test('accepts every JSON root and rejects non-documents', () => {
-  assert.equal(formatJsonForModel(' \n 42 \t', 'json'), '42')
-  assert.equal(formatJsonForModel('"hello"', 'json'), '"hello"')
-  assert.equal(formatJsonForModel('false', 'json'), 'false')
-  assert.equal(formatJsonForModel('null', 'json'), 'null')
-  assert.equal(formatJsonForModel('[1,{"a":[]}]', 'json'), '[\n  1,\n  {\n    "a": []\n  }\n]')
+  assert.equal(formatCase(' \n 42 \t', 'json'), '42')
+  assert.equal(formatCase('"hello"', 'json'), '"hello"')
+  assert.equal(formatCase('false', 'json'), 'false')
+  assert.equal(formatCase('null', 'json'), 'null')
+  assert.equal(formatCase('[1,{"a":[]}]', 'json'), '[\n  1,\n  {\n    "a": []\n  }\n]')
   for (const invalid of [
     '', '   ', '{', '[1,]', '{"a":1,}', '{"a":01}', '{"a":+1}', 'NaN',
     'true false', '{"a":1} trailing', '{"a":"line\nbreak"}', '{"a":"\\q"}',
   ]) {
-    assert.equal(formatJsonForModel(invalid, 'json'), null, invalid)
+    assert.equal(formatCase(invalid, 'json'), null, invalid)
   }
 })
 
@@ -57,12 +64,12 @@ test('parses and formats deeply nested documents without recursion', () => {
   assert.equal(node.raw, '0')
 
   const yamlDepth = 5000
-  const yaml = formatJsonForModel(`${'['.repeat(yamlDepth)}0${']'.repeat(yamlDepth)}`, 'yaml')
+  const yaml = formatCase(`${'['.repeat(yamlDepth)}0${']'.repeat(yamlDepth)}`, 'yaml')
   assert.equal(yaml, `${'- '.repeat(yamlDepth)}0`)
 
   const objectDepth = 1200
   const objectJson = `${'{"a":'.repeat(objectDepth)}0${'}'.repeat(objectDepth)}`
-  const objectYaml = formatJsonForModel(objectJson, 'yaml')
+  const objectYaml = formatCase(objectJson, 'yaml')
   assert.notEqual(objectYaml, null)
   assert.match(objectYaml, /^a:\n  a:\n/)
   assert.match(objectYaml, /0$/)
@@ -96,7 +103,7 @@ test('YAML uses unambiguous plain scalars and round-trips strings, keys, and blo
     blankLines: '\nfirst\n\nsecond\n',
     interiorSpaces: 'a\n  \nb\n',
   }
-  const yaml = formatJsonForModel(JSON.stringify(value), 'yaml')
+  const yaml = formatCase(JSON.stringify(value), 'yaml')
   assert.notEqual(yaml, null)
   assert.match(yaml, /^name: Example tool$/m)
   assert.match(yaml, /^"yes": "yes"$/m)
@@ -121,7 +128,7 @@ test('YAML formats containers, scalars, and sequence children without ambiguity'
     'a: b',
     'plain words',
   ]
-  const yaml = formatJsonForModel(JSON.stringify(value), 'yaml')
+  const yaml = formatCase(JSON.stringify(value), 'yaml')
   assert.equal(yaml, [
     '- name: first',
     '  nested:',
@@ -138,21 +145,21 @@ test('YAML formats containers, scalars, and sequence children without ambiguity'
     '- plain words',
   ].join('\n'))
   assert.deepEqual(parseYaml(yaml), value)
-  assert.equal(formatJsonForModel('null', 'yaml'), 'null')
-  assert.equal(formatJsonForModel('"true"', 'yaml'), '"true"')
-  assert.equal(formatJsonForModel('"hello world"', 'yaml'), 'hello world')
-  assert.equal(formatJsonForModel('""', 'yaml'), '""')
+  assert.equal(formatCase('null', 'yaml'), 'null')
+  assert.equal(formatCase('"true"', 'yaml'), '"true"')
+  assert.equal(formatCase('"hello world"', 'yaml'), 'hello world')
+  assert.equal(formatCase('""', 'yaml'), '""')
 })
 
 test('YAML keeps number spelling only when common parsers retain its value', () => {
   const safe = '[0,1,-2,0.5,1e-7,1E+2,0e0,0.0]'
-  const yaml = formatJsonForModel(safe, 'yaml')
+  const yaml = formatCase(safe, 'yaml')
   assert.notEqual(yaml, null)
   assert.match(yaml, /^- 1E\+2$/m)
   assert.deepEqual(parseYaml(yaml), JSON.parse(safe))
   for (const unsafe of ['-0', '-0.0', '9007199254740993', '1e400', '1e-400', '100000000000000000000']) {
-    assert.equal(formatJsonForModel(unsafe, 'yaml'), null, unsafe)
-    assert.notEqual(formatJsonForModel(unsafe, 'json'), null, unsafe)
+    assert.equal(formatCase(unsafe, 'yaml'), null, unsafe)
+    assert.notEqual(formatCase(unsafe, 'json'), null, unsafe)
   }
 })
 
@@ -162,22 +169,21 @@ test('YAML refuses duplicate keys and unrepresentable Unicode at any depth', () 
     '{"outer":{"a":1,"\\u0061":2}}',
   ]
   for (const input of duplicates) {
-    assert.equal(formatJsonForModel(input, 'yaml'), null, input)
-    assert.notEqual(formatJsonForModel(input, 'json'), null, input)
+    assert.equal(formatCase(input, 'yaml'), null, input)
+    assert.notEqual(formatCase(input, 'json'), null, input)
   }
   const lone = JSON.stringify({ text: '\ud800' })
   const noncharacter = JSON.stringify(['\ufffe'])
-  assert.equal(formatJsonForModel(lone, 'yaml'), null)
-  assert.equal(formatJsonForModel(noncharacter, 'yaml'), null)
-  assert.notEqual(formatJsonForModel('{"dup":1,"dup":2}', 'json'), null)
+  assert.equal(formatCase(lone, 'yaml'), null)
+  assert.equal(formatCase(noncharacter, 'yaml'), null)
+  assert.notEqual(formatCase('{"dup":1,"dup":2}', 'json'), null)
 })
 
-test('mode and text boundaries leave incompatible values unchanged', () => {
-  assert.equal(formatJsonForModel('{"a":1}', 'off'), null)
-  assert.equal(formatJsonForModel('{"a":1}', 'unknown'), null)
-  assert.equal(formatJsonForModel(42, 'json'), null)
-  assert.equal(formatJsonForModel(null, 'yaml'), null)
-  assert.equal(formatJsonForModel('{"a":1}\ntext', 'yaml'), null)
+test('invalid input and raw-first order leave incompatible values unchanged', () => {
+  assert.equal(formatJsonForOrder('{"a":1}', ['raw', 'yaml', 'json']), null)
+  assert.equal(formatCase(42, 'json'), null)
+  assert.equal(formatCase(null, 'yaml'), null)
+  assert.equal(formatCase('{"a":1}\ntext', 'yaml'), null)
 })
 
 test('exported serializers are iterative and usable independently', () => {

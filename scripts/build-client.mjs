@@ -22,9 +22,12 @@ const sourceFiles = [
   'card-model.cjs',
   'choice-switch.cjs',
   'client.cjs',
+  'format-order.cjs',
   'highlight.cjs',
   'json-ast.cjs',
   'preview-store.cjs',
+  'settings-controller.cjs',
+  'settings-page.cjs',
   'viewer-model.cjs',
   'yaml-format.cjs',
 ]

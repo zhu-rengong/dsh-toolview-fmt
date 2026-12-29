@@ -2,16 +2,25 @@ import { createRequire } from 'node:module'
 import Schema from '@deepseek-ai/schemastery'
 
 const require = createRequire(import.meta.url)
-const { formatJsonForModel } = require('./src/model-output.cjs')
+const {
+  DEFAULT_FORMAT_ORDER,
+  FORMAT_FIELD,
+  FORMAT_VALUES,
+  assertFormatOrder,
+  isFormatOrder,
+} = require('./src/format-order.cjs')
+const { formatJsonForOrder } = require('./src/model-output.cjs')
 
 export const inject = ['tools']
 
 export const Config = Schema.object({
-  modelOutput: Schema.union(['off', 'json', 'yaml']).default('off')
-    .description('Format successful JSON tool results before the model reads them.'),
+  [FORMAT_FIELD]: Schema.array(Schema.union(FORMAT_VALUES)).min(3).max(3)
+    .default([...DEFAULT_FORMAT_ORDER])
+    .volatile()
+    .description('Priority order for raw, formatted JSON, and YAML tool results read by the model.'),
 })
 
-function formatToolResult(exec, result, decision, mode) {
+function formatToolResult(exec, result, decision, order) {
   if (decision.kind !== 'accept' || result.isError === true) return decision
   if (Object.hasOwn(decision, 'value')) return decision
   if (exec.parent != null || exec.definition?.finalizeContent !== undefined) return decision
@@ -19,18 +28,24 @@ function formatToolResult(exec, result, decision, mode) {
   if (!Array.isArray(content) || content.length !== 1) return decision
   const block = content[0]
   if (block?.type !== 'text' || typeof block.text !== 'string') return decision
-  const text = formatJsonForModel(block.text, mode)
+  if (!isFormatOrder(order)) return decision
+  const text = formatJsonForOrder(block.text, order)
   if (text === null || text === block.text) return decision
   return { ...decision, content: [{ ...block, text }] }
 }
 
 export function apply(ctx, config) {
-  const mode = config?.modelOutput ?? 'off'
-  if (mode !== 'json' && mode !== 'yaml') return
+  const order = config[FORMAT_FIELD].get()
+  assertFormatOrder(order)
+
+  ctx.inject?.(['settings'], child => {
+    child.effect(() => child.settings.configure({ auto: false }, ctx.fiber))
+  })
+
   ctx.on('tools/post-execute', async (exec, result, next) => {
     const decision = await next()
     try {
-      return formatToolResult(exec, result, decision, mode)
+      return formatToolResult(exec, result, decision, config[FORMAT_FIELD].get())
     } catch (error) {
       const name = error instanceof Error ? error.name : 'unknown error'
       try {

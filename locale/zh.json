@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "工具 YAML 预览",
-    "description": "在通用工具卡中添加格式化、原文、YAML 选择与预览，并可让模型读取格式化后的有效 JSON 工具结果，不改动专用卡片。",
+    "description": "为工具卡添加预览，并允许按 YAML、格式化 JSON、原文的顺序决定模型读取的有效结果。",
     "detail": "docs/DETAIL.md"
   }
 }

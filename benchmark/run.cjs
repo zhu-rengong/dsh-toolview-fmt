@@ -7,7 +7,8 @@ const { parseJsonAst } = require('../src/json-ast.cjs')
 const { analyzeCall, prettyJson } = require('../src/card-model.cjs')
 const { tokenizeJson, tokenizeYaml } = require('../src/highlight.cjs')
 const { formatYamlText } = require('../src/yaml-format.cjs')
-const { formatJsonForModel } = require('../src/model-output.cjs')
+const { DEFAULT_FORMAT_ORDER } = require('../src/format-order.cjs')
+const { formatJsonForOrder } = require('../src/model-output.cjs')
 const { collectToolCalls } = require('../src/viewer-model.cjs')
 const methodSourceFixture = require('../test/fixtures/get-method-source.json')
 
@@ -29,6 +30,7 @@ function referencesPayload(count) {
 
 const input = JSON.stringify({ symbol: 'Example.UI.MarkupWindow.PositionAt' })
 const references = referencesPayload(80)
+const unsafeReferences = references.replace('{', '{"id":123456789012345678901234567890,')
 const largeArray = JSON.stringify(Array.from({ length: 2000 }, (_, index) => ({
   id: index,
   label: `Record ${index}`,
@@ -92,13 +94,14 @@ const cases = [
   ['tokenize method-source YAML', () => tokenizeYaml(methodYaml)],
   ['analyze method-source input and output panes', () => analyzeCall(methodBlock)],
   ['format method-source input to YAML', () => formatYamlText(JSON.stringify(methodSourceFixture.arguments))],
-  ['model: format reference result as JSON', () => formatJsonForModel(references, 'json')],
-  ['model: format reference result as YAML', () => formatJsonForModel(references, 'yaml')],
-  ['model: format large nested array as JSON', () => formatJsonForModel(largeArray, 'json')],
-  ['model: format large nested array as YAML', () => formatJsonForModel(largeArray, 'yaml')],
-  ['model: format method-source result as YAML', () => formatJsonForModel(JSON.stringify(methodSourceFixture.result), 'yaml')],
-  ['model: format deeply nested arrays as YAML', () => formatJsonForModel(deepJson, 'yaml')],
-  ['model: leave plain text unchanged', () => formatJsonForModel(plainText, 'json')],
+  ['model: default order formats reference result', () => formatJsonForOrder(references, DEFAULT_FORMAT_ORDER)],
+  ['model: default order falls back to formatted JSON', () => formatJsonForOrder(unsafeReferences, DEFAULT_FORMAT_ORDER)],
+  ['model: default order formats large nested array', () => formatJsonForOrder(largeArray, DEFAULT_FORMAT_ORDER)],
+  ['model: JSON-first order formats reference result', () => formatJsonForOrder(references, ['json', 'yaml', 'raw'])],
+  ['model: format method-source result', () => formatJsonForOrder(JSON.stringify(methodSourceFixture.result), DEFAULT_FORMAT_ORDER)],
+  ['model: format deeply nested arrays', () => formatJsonForOrder(deepJson, DEFAULT_FORMAT_ORDER)],
+  ['model: default order rejects plain text', () => formatJsonForOrder(plainText, DEFAULT_FORMAT_ORDER)],
+  ['model: raw-first order short-circuits plain text', () => formatJsonForOrder(plainText, ['raw', 'yaml', 'json'])],
   ['collect 100 viewer calls', () => collectToolCalls(viewerData)],
 ]
 

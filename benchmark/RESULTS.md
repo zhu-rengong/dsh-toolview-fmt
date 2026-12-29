@@ -134,3 +134,20 @@ Recorded on 2026-12-29 with Node `v24.22.3` on Windows x64, Intel Xeon E5-2690 v
 | model: leave plain text unchanged | 6,700 | 149,247 |
 
 The model path performs its own iterative parse and conservative YAML safety checks, so it is slower than the human preview path, which uses the older recursive formatter and relaxes YAML uniqueness and number constraints. The deeply nested case is 5,000 nested arrays: it completes without recursion. The plain-text case still pays for strict JSON validation and returns no conversion.
+
+## Ordered model formats 0.11.0
+
+Recorded on 2026-12-29 with the same environment and harness. The model cases now use the ordered candidate chain.
+
+| Case | ns/op | ops/s |
+| --- | ---: | ---: |
+| model: default order formats reference result | 622,350 | 1,607 |
+| model: default order falls back to formatted JSON | 469,175 | 2,131 |
+| model: default order formats large nested array | 11,334,506 | 88 |
+| model: JSON-first order formats reference result | 320,011 | 3,125 |
+| model: format method-source result | 115,392 | 8,666 |
+| model: format deeply nested arrays | 1,603,257 | 624 |
+| model: default order rejects plain text | 6,241 | 160,234 |
+| model: raw-first order short-circuits plain text | 77 | 12,925,167 |
+
+The default reference case runs YAML analysis first. The JSON-first case pays only for parsing and indentation. Raw-first returns before parsing, so even the large plain-text case only performs one order check.

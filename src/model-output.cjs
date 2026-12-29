@@ -401,12 +401,23 @@ function yamlFromAst(root) {
   return chunks.join('').replace(/\n$/, '')
 }
 
-function formatJsonForModel(text, mode) {
-  if (typeof text !== 'string' || (mode !== 'json' && mode !== 'yaml')) return null
-  const root = parseJson(text)
-  if (root === null) return null
-  if (mode === 'json') return prettyJson(root)
-  return yamlFromAst(root)
+function formatJsonForOrder(text, order) {
+  if (typeof text !== 'string' || !Array.isArray(order)) return null
+  let parsed = false
+  let root = null
+  for (const format of order) {
+    if (format === 'raw') return null
+    if (format !== 'json' && format !== 'yaml') continue
+    if (!parsed) {
+      root = parseJson(text)
+      parsed = true
+    }
+    if (root === null) return null
+    if (format === 'json') return prettyJson(root)
+    const yaml = yamlFromAst(root)
+    if (yaml !== null) return yaml
+  }
+  return null
 }
 
-module.exports = { formatJsonForModel, parseJson, prettyJson, yamlFromAst }
+module.exports = { formatJsonForOrder, parseJson, prettyJson, yamlFromAst }

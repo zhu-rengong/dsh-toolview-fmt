@@ -5,6 +5,9 @@ const { createChoiceSwitch } = require('./choice-switch.cjs')
 const { createPreviewStore } = require('./preview-store.cjs')
 const { analyzeCall, callSummary, prettyJson, variantFor } = require('./card-model.cjs')
 const { tokenizeJson, tokenizeYaml } = require('./highlight.cjs')
+const { FORMAT_SETTINGS_NAMESPACE } = require('./format-order.cjs')
+const { createSettingsPage } = require('./settings-page.cjs')
+const { createSettingsController } = require('./settings-controller.cjs')
 const { callState, collectToolCalls, readCallRaw } = require('./viewer-model.cjs')
 const { formatYamlText } = require('./yaml-format.cjs')
 const dictionaries = require('./locale-data.cjs')
@@ -14,6 +17,7 @@ const NS = 'dsh-toolview-fmt'
 const h = React.createElement
 const previewStore = createPreviewStore(formatYamlText)
 const ChoiceSwitch = createChoiceSwitch(React)
+const SettingsPage = createSettingsPage(React)
 
 function paths(items) {
   return items.map((item, index) => h('path', { ...item, key: index }))
@@ -413,6 +417,23 @@ function apply(ctx) {
     document.head.appendChild(style)
     return () => { style.remove() }
   }, `${NS}: styles`)
+
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['configForms'], scope => {
+      const t = scope.locale.bind(NS)
+      const controller = createSettingsController(scope.configForms.get(FORMAT_SETTINGS_NAMESPACE))
+      scope.effect(() => () => controller.dispose(), `${NS}: settings controller`)
+      scope.effect(() => scope.configForms.whileServed([FORMAT_SETTINGS_NAMESPACE], () =>
+        scope.slots.inject('settings.section', () => scope.slots.register({
+          name: 'settings.section',
+          id: 'dsh-toolview-fmt',
+          order: 30,
+          label: () => t('settingsNav'),
+          locale: NS,
+          inject: () => ({ controller }),
+        }, SettingsPage))), `${NS}: settings section`)
+    })
+  }
 }
 
 module.exports = { inject: ['slots', 'locale'], apply }

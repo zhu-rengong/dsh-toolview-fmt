@@ -2,7 +2,10 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { DEFAULT_FORMAT_ORDER } = require('../src/format-order.cjs')
 
+const JSON_FIRST = ['json', 'yaml', 'raw']
+const YAML_ONLY = ['yaml', 'raw', 'json']
 const input = { type: 'text', text: '{"a":1,"items":[2,3]}' }
 const result = { isError: false, value: { raw: true }, content: [input] }
 const exec = { name: 'fixture', parent: undefined, definition: {} }
@@ -10,18 +13,39 @@ const exec = { name: 'fixture', parent: undefined, definition: {} }
 function harness() {
   const warnings = []
   let listener
+  const settingsRegistrations = []
+  const effects = []
   const ctx = {
+    fiber: { id: 'plugin-fiber' },
     logger: { warn(message) { warnings.push(message) } },
     on(name, handler) {
       assert.equal(name, 'tools/post-execute')
       listener = handler
       return () => { listener = undefined }
     },
+    inject(services, callback) {
+      if (!services.includes('settings')) return
+      callback({
+        effect(fn) {
+          const cleanup = fn()
+          effects.push(cleanup)
+          return cleanup
+        },
+        settings: {
+          configure(presentation, owner) {
+            settingsRegistrations.push({ presentation, owner })
+            return () => {}
+          },
+        },
+      })
+    },
   }
   return {
     ctx,
     warnings,
+    settingsRegistrations,
     listener: () => listener,
+    disposeSettings: () => { for (const cleanup of effects) cleanup?.() },
   }
 }
 
@@ -29,34 +53,65 @@ async function loadPlugin() {
   return import('../index.js')
 }
 
-async function applyMode(mode, options = {}) {
+function configFor(state, initial = DEFAULT_FORMAT_ORDER) {
+  state.order = [...initial]
+  return { formatOrder: { get: () => state.order } }
+}
+
+async function applyOrder(order = DEFAULT_FORMAT_ORDER) {
   const plugin = await loadPlugin()
   const state = harness()
-  plugin.apply(state.ctx, { modelOutput: mode })
+  plugin.apply(state.ctx, configFor(state, order))
   assert.notEqual(state.listener(), undefined)
   const invoke = (execution = exec, outcome = result, next = async () => ({ kind: 'accept' })) =>
     state.listener()(execution, outcome, next)
-  return { invoke, warnings: state.warnings, plugin }
+  return { invoke, warnings: state.warnings, state, plugin }
 }
 
-test('config defaults to off and validates the three modes', async () => {
+test('config defaults to YAML, formatted JSON, then raw and rejects invalid shapes', async () => {
   const { Config } = await loadPlugin()
-  assert.equal(Config({}).modelOutput, 'off')
-  assert.equal(Config({ modelOutput: 'json' }).modelOutput, 'json')
-  assert.equal(Config({ modelOutput: 'yaml' }).modelOutput, 'yaml')
-  assert.throws(() => Config({ modelOutput: 'pretty' }))
+  const config = Config({})
+  assert.deepEqual(config.formatOrder.get(), ['yaml', 'json', 'raw'])
+  assert.equal('modelOutput' in config, false)
+  assert.deepEqual(Config({ formatOrder: ['raw', 'yaml', 'json'] }).formatOrder.get(), ['raw', 'yaml', 'json'])
+  for (const value of [
+    ['json', 'raw'],
+    ['json', 'raw', 'yaml', 'raw'],
+    ['json', 'pretty', 'raw'],
+  ]) {
+    assert.throws(() => Config({ formatOrder: value }))
+  }
 })
 
-test('off and invalid direct configurations register no listener', async () => {
+test('invalid duplicate orders fail activation', async () => {
   const plugin = await loadPlugin()
   const state = harness()
-  plugin.apply(state.ctx, {})
-  plugin.apply(state.ctx, { modelOutput: 'off' })
+  assert.throws(() => plugin.apply(state.ctx, configFor(state, ['yaml', 'yaml', 'raw'])))
   assert.equal(state.listener(), undefined)
 })
 
+test('declares its own settings page and keeps the listener installed in every order', async () => {
+  const { invoke, state, warnings } = await applyOrder(['raw', 'json', 'yaml'])
+  assert.deepEqual(state.settingsRegistrations, [{
+    presentation: { auto: false },
+    owner: { id: 'plugin-fiber' },
+  }])
+  assert.deepEqual(await invoke(), { kind: 'accept' })
+  assert.equal(warnings.length, 0)
+  state.disposeSettings()
+})
+
+test('reads the current order for every result without registering again', async () => {
+  const { invoke, state } = await applyOrder()
+  assert.equal((await invoke()).content[0].text, 'a: 1\nitems:\n  - 2\n  - 3')
+  state.order = JSON_FIRST
+  assert.equal((await invoke()).content[0].text, '{\n  "a": 1,\n  "items": [\n    2,\n    3\n  ]\n}')
+  state.order = ['raw', 'yaml', 'json']
+  assert.deepEqual(await invoke(), { kind: 'accept' })
+})
+
 test('formats a successful direct result without mutating it', async () => {
-  const { invoke } = await applyMode('json')
+  const { invoke } = await applyOrder(JSON_FIRST)
   const downstream = { kind: 'accept', content: [{ ...input, text: '{"b":2}' }], additionalContexts: [{ id: 1 }] }
   const decision = await invoke(exec, result, async () => downstream)
   assert.deepEqual(decision, {
@@ -71,13 +126,13 @@ test('formats a successful direct result without mutating it', async () => {
 })
 
 test('uses the original result content when downstream accepts it unchanged', async () => {
-  const { invoke } = await applyMode('yaml')
+  const { invoke } = await applyOrder()
   const decision = await invoke()
   assert.equal(decision.content[0].text, 'a: 1\nitems:\n  - 2\n  - 3')
 })
 
 test('does not rewrite blocks, replaced values, errors, or ineligible content', async () => {
-  const { invoke } = await applyMode('json')
+  const { invoke } = await applyOrder(JSON_FIRST)
   const block = { kind: 'block', feedback: [{ type: 'text', text: 'denied' }] }
   assert.equal(await invoke(exec, result, async () => block), block)
 
@@ -105,15 +160,17 @@ test('does not rewrite blocks, replaced values, errors, or ineligible content', 
   }
 })
 
-test('a non-JSON result is left unchanged even under YAML mode', async () => {
-  const { invoke } = await applyMode('yaml')
-  const plain = [{ type: 'text', text: 'Build succeeded' }]
-  const outcome = { ...result, content: plain }
-  assert.deepEqual(await invoke(exec, outcome), { kind: 'accept' })
+test('a non-JSON result is left unchanged under every order', async () => {
+  for (const order of [['yaml', 'json', 'raw'], JSON_FIRST, YAML_ONLY]) {
+    const { invoke } = await applyOrder(order)
+    const plain = [{ type: 'text', text: 'Build succeeded' }]
+    const outcome = { ...result, content: plain }
+    assert.deepEqual(await invoke(exec, outcome), { kind: 'accept' })
+  }
 })
 
 test('conversion failures keep the decision and log no result content', async () => {
-  const { invoke, warnings } = await applyMode('json')
+  const { invoke, warnings } = await applyOrder(JSON_FIRST)
   const secret = 'secret tool output'
   const broken = {
     get type() { return 'text' },

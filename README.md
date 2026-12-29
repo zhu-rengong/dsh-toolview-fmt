@@ -2,7 +2,7 @@
 
 `dsh-toolview-fmt` adds native-style display controls to generic tool cards while leaving dedicated cards untouched. Each JSON input or output pane gets a three-state display selector and a separate YAML preview button.
 
-It can also format selected tool results before the model reads them. Display choices and model-facing formatting are independent: the controls never change what the model receives, and the model setting never changes tool inputs.
+It can also choose an ordered policy for tool results before the model reads them. Display choices and model-facing formatting are independent: the controls never change what the model receives, and the format policy never changes tool inputs.
 
 ## Behavior
 
@@ -24,23 +24,31 @@ The selector is a reusable option-list component. Its keyboard navigation, selec
 
 ## Model-facing output
 
-Set `modelOutput` on the `dsh-toolview-fmt` plugin row. The default is `off`.
+Open **Settings → Tool output**, or the same page on this plugin's detail page, to reorder **YAML**, **Formatted JSON**, and **Raw text**. Moves save immediately, apply to future calls for all agents, and do not restart the plugin. The default order is `yaml`, `json`, `raw`.
+
+Each candidate is checked against the whole top-level text, from top to bottom, and the first applicable format stops the search:
+
+- YAML applies to a valid JSON document that can be represented as YAML without duplicate keys, ambiguous scalar types, or lossy Unicode and numbers.
+- Formatted JSON applies to any valid JSON document. It adds two-space indentation while preserving key order, duplicate keys, escapes, and the original spelling of every number.
+- Raw text always applies and leaves the result unchanged. Any format placed after it never runs and is dimmed in the page, though its move buttons remain available so it can be moved back above raw.
+
+With the default order, safely representable JSON becomes YAML, other valid JSON falls back to formatted JSON, and non-JSON stays raw. Moving raw text to the top disables all conversion without a separate switch. JSON placed before YAML always wins for valid JSON. Only the whole top-level output is checked; code blocks and JSON inside strings are not searched or recursively converted.
+
+The page uses the same `formatOrder` plugin configuration as manual setup:
 
 ```yaml
 - insert:
     - id: dsh-toolview-fmt
       name: dsh-toolview-fmt
       config:
-        modelOutput: json
+        formatOrder: [yaml, json, raw]
 ```
 
-`json` formats with two-space indentation. `yaml` converts to block-style YAML. There are no size, node, or depth limits and no truncation by this plugin. The setting applies to future calls for all agents in the profile; completed outputs and tool inputs are unchanged.
+`formatOrder` is the only supported model-output field and must be a complete permutation. The former `modelOutput` field is not read or migrated. There are no size, node, or depth limits and no truncation by this plugin. Completed outputs and tool inputs are unchanged.
 
 Only a successful, model-direct call is eligible. Its final content must be exactly one text block containing one complete JSON document. Calls inside `run_code`, tools that own final content through `finalizeContent`, errors, mixed content, and other text are left untouched.
 
-The formatted text is the final canonical tool result. The model reads it, and the same text is stored in the session log and shown by generic cards. Selecting `yaml` can therefore remove the JSON pane controls for that call, because the recorded text is now YAML rather than JSON. Dedicated cards continue to use their structured values. Turning the setting off does not rewrite earlier results.
-
-`json` changes only whitespace: key order, duplicate keys, escapes, and the original spelling of every number are preserved. `yaml` is used only when the document can be represented without duplicate keys, ambiguous scalar types, or lossy Unicode and numeric values; otherwise the original text stays unchanged. Post-execute policies registered by DSH still take precedence and may truncate or replace the result after this plugin runs.
+The selected text is the final canonical tool result. The model reads it, and the same text is stored in the session log and shown by generic cards. Converting to YAML can therefore remove the JSON pane controls for that call, because the recorded text is now YAML rather than JSON. Dedicated cards continue to use their structured values. Changing the order does not rewrite earlier results. Post-execute policies registered by DSH still take precedence and may truncate or replace the result after this plugin runs.
 
 ## Install
 
