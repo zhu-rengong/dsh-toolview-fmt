@@ -151,3 +151,15 @@ Recorded on 2026-12-29 with the same environment and harness. The model cases no
 | model: raw-first order short-circuits plain text | 77 | 12,925,167 |
 
 The default reference case runs YAML analysis first. The JSON-first case pays only for parsing and indentation. Raw-first returns before parsing, so even the large plain-text case only performs one order check.
+
+## Native YAML output 0.12.0
+
+Recorded on 2026-12-29 with Node `v24.22.3` on Windows x64, Intel Xeon E5-2690 v4. Command: `npm run bench`. The same 100 ms warmup, 7 samples, and median reporting apply.
+
+| Case | ns/op | ops/s |
+| --- | ---: | ---: |
+| recognize generated YAML output | 115,615 | 8,649 |
+| leave prose outside YAML candidates | 539,427 | 1,854 |
+| tokenize method-source YAML | 88,251 | 11,331 |
+
+Recognition of the generated method-source document includes the complete structural scan. The prose case still splits the whole 156 KB output into lines, but exits on the first line before attempting further structure. YAML tokenization now recognizes quoted keys, flow punctuation, and inline comments, so the existing method-source tokenization case moved from 58,438 ns/op in 0.9.0 to 88,251 ns/op here; tokenization remains lossless and runs once per displayed text.

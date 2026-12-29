@@ -1,6 +1,6 @@
 # dsh-toolview-fmt
 
-`dsh-toolview-fmt` adds native-style display controls to generic tool cards while leaving dedicated cards untouched. Each JSON input or output pane gets a three-state display selector and a separate YAML preview button.
+`dsh-toolview-fmt` adds native-style display controls to generic tool cards while leaving dedicated cards untouched. JSON panes get a three-state display selector, native YAML output panes get a two-state selector, and both get a separate YAML preview button.
 
 It can also choose an ordered policy for tool results before the model reads them. Display choices and model-facing formatting are independent: the controls never change what the model receives, and the format policy never changes tool inputs.
 
@@ -9,18 +9,26 @@ It can also choose an ordered policy for tool results before the model reads the
 - The plugin only presents tools that have no dedicated built-in or third-party card. It discovers tool names from the current session and registers its view with a priority that lets every dedicated view win.
 - The collapsed row uses the native 24px layout: tool icon, localized title, separator, single-line argument summary, hover chevron, and running shimmer. There is no outer card border or background.
 - Expanding shows the native IN/OUT grid with independent scrolling, error coloring, and hover-revealed Inspect.
-- Each pane is checked independently. Only a pane that is one valid JSON document gets controls: a text-only selector with `Pretty`, `Raw`, and `YAML`, plus an icon-only button that opens the YAML preview.
+- Each pane is checked independently. A pane that is one valid JSON document gets a text-only selector with `Pretty`, `Raw`, and `YAML`. A final output pane that is one supported native YAML document gets `Raw` and `YAML`. Both get an icon-only button that opens the YAML preview.
 - The selected mode is indicated by highlighted text using the host theme's primary text color. Unselected options use secondary text; neither text options nor the preview icon use pills, borders, or filled backgrounds.
-- `YAML` is selected by default. `Pretty` shows indented JSON, `Raw` shows the recorded text, and `YAML` shows that pane inline as YAML.
-- JSON in `Raw` and `Pretty`, inline YAML, and the YAML preview are syntax-colored. Colors come from the host's existing `--shiki-token-*` variables, so light and dark themes switch automatically. Text characters, whitespace, and copying are unchanged.
-- The preview icon always opens the full YAML for that pane alone. It does not change the selected inline mode.
-- Plain text, invalid JSON, and mixed JSON/text keep their original presentation and have no controls. Multiple output text blocks are judged as the whole displayed output.
-- JSON formatting and YAML conversion happen only after the relevant mode is chosen or the preview is opened. There is no configured length, node, or output limit. Closing the preview discards it.
+- `YAML` is selected by default. For JSON, `Pretty` shows indented JSON, `Raw` shows the recorded text, and `YAML` shows the converted document inline. For native YAML, `YAML` shows the recorded document with syntax colors and `Raw` shows the same text without colors. Native YAML is never reformatted and has no `Pretty` mode.
+- JSON in `Raw` and `Pretty`, converted inline YAML, native YAML in `YAML` mode, and the YAML preview are syntax-colored. Colors come from the host's existing `--shiki-token-*` variables, so light and dark themes switch automatically. Text characters, whitespace, and copying are unchanged.
+- The preview icon always opens the full YAML for that pane alone. JSON is converted for the preview; native YAML is shown exactly as recorded. It does not change the selected inline mode.
+- Plain text, invalid JSON, unsupported YAML, and mixed content keep their original presentation. Multiple output text blocks are judged as the whole displayed output.
+- JSON formatting and YAML conversion happen only after the relevant mode is chosen or the preview is opened. Native YAML requires no conversion. There is no configured length, node, or output limit. Closing the preview discards it.
 - Each pane keeps its mode through collapse, re-expand, and scrolling. State resets when the card unmounts or the page reloads.
 
 The generic row is reproduced from host design tokens and geometry because DSH exposes no hook to insert a control into its existing ToolRow. No host components are imported and dedicated cards are never replaced.
 
 The selector is a reusable option-list component. Its keyboard navigation, selection semantics, and text highlighting work for any number of options, so adding a fourth or fifth state only requires adding an entry to the option list.
+
+## Native YAML output
+
+A final output is presented as native YAML only when its whole text is one non-empty YAML mapping or sequence document. Tool inputs are not checked for native YAML, and JSON always takes precedence when a document could be both.
+
+Recognition is deliberate rather than accepting any text that a YAML parser could read as a scalar. The supported subset includes block mappings and sequences, compact and indentless entries, quoted and plain scalars, literal and folded blocks, comments, flow collections, and a single document's `---` or `...` marker. Plain prose, scalar-only documents, a lone block-style `key: value` or `- item` line, multiple documents, mixed text and data, malformed structure, anchors, aliases, tags, and explicit complex keys stay in the original plain presentation.
+
+Recognition checks structure without interpreting scalar types or applying values. Duplicate keys and number spelling are left as written. Unsupported or unconfirmed documents are never partially highlighted. The decision does not change the session text, tool results, or model-facing format policy.
 
 ## Model-facing output
 
@@ -48,7 +56,7 @@ The page uses the same `formatOrder` plugin configuration as manual setup:
 
 Only a successful, model-direct call is eligible. Its final content must be exactly one text block containing one complete JSON document. Calls inside `run_code`, tools that own final content through `finalizeContent`, errors, mixed content, and other text are left untouched.
 
-The selected text is the final canonical tool result. The model reads it, and the same text is stored in the session log and shown by generic cards. Converting to YAML can therefore remove the JSON pane controls for that call, because the recorded text is now YAML rather than JSON. Dedicated cards continue to use their structured values. Changing the order does not rewrite earlier results. Post-execute policies registered by DSH still take precedence and may truncate or replace the result after this plugin runs.
+The selected text is the final canonical tool result. The model reads it, and the same text is stored in the session log and shown by generic cards. Converting to YAML changes that call's generic output from JSON controls to native YAML controls without rewriting its text. Dedicated cards continue to use their structured values. Changing the order does not rewrite earlier results. Post-execute policies registered by DSH still take precedence and may truncate or replace the result after this plugin runs.
 
 ## Install
 
@@ -56,7 +64,7 @@ Run `npm run build`, then choose **Plugins → Add plugin** in DSH and provide t
 
 ## Use
 
-Expand a call that uses the generic card. On a JSON pane, choose `Pretty`, `Raw`, or `YAML` at the right, or use the eye icon to open that pane's YAML preview. Press `Escape`, choose **Close**, or click outside the dialog to dismiss it. Labels follow the active interface language.
+Expand a call that uses the generic card. On a JSON pane, choose `Pretty`, `Raw`, or `YAML`; on a native YAML output, choose `Raw` or `YAML`. Use the eye icon to open that pane's full YAML preview. Press `Escape`, choose **Close**, or click outside the dialog to dismiss it. Labels follow the active interface language.
 
 ## Development
 
@@ -69,4 +77,4 @@ npm run build
 npm run bench
 ```
 
-`yaml` is a development-only dependency used to validate generated YAML. The browser bundle remains dependency-free. The host uses Schemastery for its validated plugin configuration. `npm test` builds the self-contained `client.js` artifact before running tests. Run `npm run build` after changing source modules, messages, or styles.
+`yaml` is a development-only dependency used to validate generated YAML and check the native YAML recognizer in tests. The browser bundle remains dependency-free. The host uses Schemastery for its validated plugin configuration. `npm test` builds the self-contained `client.js` artifact before running tests. Run `npm run build` after changing source modules, messages, or styles.

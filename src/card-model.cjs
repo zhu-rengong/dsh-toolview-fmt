@@ -2,6 +2,7 @@
 
 const { parseJsonAst, UNLIMITED_LIMITS } = require('./json-ast.cjs')
 const { readCallRaw } = require('./viewer-model.cjs')
+const { isYamlDataDocument } = require('./yaml-document.cjs')
 
 const TOOL_VARIANTS = {
   bash: 'bash',
@@ -102,34 +103,30 @@ function analyzeCall(block) {
   const input = {
     availability: raw.input.availability,
     rawText: null,
-    canYaml: false,
-    yamlText: null,
+    format: null,
     tree: null,
   }
   if (raw.input.availability === 'recorded' && raw.input.raw !== '') {
+    input.rawText = raw.input.raw
     const parsed = parseJsonAst(raw.input.raw, UNLIMITED_LIMITS)
     if (parsed.ok) {
-      input.rawText = raw.input.raw
+      input.format = 'json'
       input.tree = parsed.root
-      input.yamlText = raw.input.raw
-      input.canYaml = true
-    } else {
-      input.rawText = raw.input.raw
     }
   }
   const output = {
     availability: raw.output.availability,
     rawText: raw.output.availability === 'recorded' ? raw.output.text : null,
-    canYaml: false,
-    yamlText: null,
+    format: null,
     tree: null,
   }
   if (output.rawText !== null && output.rawText !== '') {
     const parsed = parseJsonAst(output.rawText, UNLIMITED_LIMITS)
     if (parsed.ok) {
-      output.canYaml = true
-      output.yamlText = output.rawText
+      output.format = 'json'
       output.tree = parsed.root
+    } else if (isYamlDataDocument(output.rawText)) {
+      output.format = 'yaml'
     }
   }
   return { input, output }

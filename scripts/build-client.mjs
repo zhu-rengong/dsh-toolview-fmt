@@ -29,6 +29,7 @@ const sourceFiles = [
   'settings-controller.cjs',
   'settings-page.cjs',
   'viewer-model.cjs',
+  'yaml-document.cjs',
   'yaml-format.cjs',
 ]
 const modules = []

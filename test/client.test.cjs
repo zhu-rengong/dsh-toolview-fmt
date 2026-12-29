@@ -361,7 +361,7 @@ test('offers three independent pane modes with a separate YAML preview action', 
   preview.props.onClick()
   react.render()
   const loading = overlay.component({ t })
-  assert.match(treeText(loading), /Converting to YAML/)
+  assert.match(treeText(loading), /Preparing YAML preview/)
   await new Promise(resolve => setTimeout(resolve, 15))
   react.render()
   const ready = overlay.component({ t })
@@ -418,4 +418,132 @@ test('offers three independent pane modes with a separate YAML preview action', 
   findAll(outputReady, node => node.type === 'button' && node.props.className === 'dsh-toolview-fmt-close')[0].props.onClick()
   react.render()
   assert.equal(overlay.component({ t }), null)
+})
+
+test('renders native YAML output with Raw and YAML modes and previews the original text', async () => {
+  const { react, context, t, toolRegistrations } = setup()
+  const tool = toolRegistrations.find(item => item.options.key === 'mcp__example__lookup')
+  const overlay = context.registrations.find(item => item.options.name === 'shell.overlay')
+  const source = [
+    'name: demo',
+    'items:',
+    '  - file: A.cs',
+    '    line: 1',
+    'enabled: true',
+  ].join('\n')
+  const block = {
+    kind: 'tool-result',
+    callId: 'native-yaml',
+    name: 'mcp__example__lookup',
+    call: { name: 'mcp__example__lookup', argsRaw: '{"symbol":"A.B"}' },
+    content: [{ type: 'text', text: source }],
+    isError: false,
+    subCalls: [],
+  }
+  const render = (modes, isError = false) => {
+    react.render(modes === undefined ? [] : [modes])
+    return tool.component({
+      t,
+      phase: 'result',
+      block: isError ? { ...block, isError: true } : block,
+      callId: 'native-yaml',
+      toolName: 'mcp__example__lookup',
+      useDisclosure: () => ({ expanded: true, toggle() {} }),
+      inspect() {},
+    })
+  }
+
+  const defaultView = render(undefined)
+  let texts = findAll(defaultView, node => node.props.className === 'dsh-toolview-fmt-io-text')
+  assert.deepEqual(texts.map(node => rawText(node)), ['symbol: A.B', source])
+  assert.equal(hasToken(texts[0], 'key'), true)
+  assert.equal(hasToken(texts[1], 'key'), true)
+  assert.equal(hasToken(texts[1], 'string'), true)
+  assert.equal(hasToken(texts[1], 'number'), true)
+  assert.equal(hasToken(texts[1], 'keyword'), true)
+
+  const groups = findAll(defaultView, node => node.props.role === 'radiogroup')
+  assert.equal(groups.length, 2)
+  assert.deepEqual(
+    findAll(groups[0], node => node.props.role === 'radio').map(node => rawText(node)),
+    ['Pretty', 'Raw', 'YAML'])
+  assert.deepEqual(
+    findAll(groups[1], node => node.props.role === 'radio').map(node => rawText(node)),
+    ['Raw', 'YAML'])
+  assert.deepEqual(
+    findAll(groups[1], node => node.props.role === 'radio').map(node => node.props['aria-checked']),
+    [false, true])
+  assert.match(findAll(defaultView, node => node.props.className === 'dsh-toolview-fmt-preview-action')[1]
+    .props['aria-label'], /output YAML preview/)
+
+  const rawYaml = render({ input: 'raw', output: 'raw' })
+  texts = findAll(rawYaml, node => node.props.className === 'dsh-toolview-fmt-io-text')
+  assert.deepEqual(texts.map(node => rawText(node)), ['{"symbol":"A.B"}', source])
+  assert.equal(hasToken(texts[1], 'key'), false)
+  assert.deepEqual(
+    findAll(rawYaml, node => node.props.role === 'radiogroup')[1]
+      .children.map(node => node.props['aria-checked']),
+    [true, false])
+
+  const invalidMode = render({ input: 'raw', output: 'formatted' })
+  texts = findAll(invalidMode, node => node.props.className === 'dsh-toolview-fmt-io-text')
+  assert.equal(rawText(texts[1]), source)
+  assert.equal(hasToken(texts[1], 'key'), true)
+  assert.deepEqual(
+    findAll(invalidMode, node => node.props.role === 'radiogroup')[1]
+      .children.map(node => node.props['aria-checked']),
+    [false, true])
+
+  const failed = render({ input: 'raw', output: 'yaml' }, true)
+  const failedText = findAll(failed, node => node.props.className === 'dsh-toolview-fmt-io-text')[1]
+  assert.equal(failedText.props['data-error'], true)
+  assert.equal(hasToken(failedText, 'key'), true)
+  assert.equal(findAll(failed, node => node.props.className === 'dsh-toolview-fmt-preview-action').length, 2)
+
+  findAll(defaultView, node => node.props.className === 'dsh-toolview-fmt-preview-action')[1].props.onClick()
+  react.render()
+  assert.match(treeText(overlay.component({ t })), /Preparing YAML preview/)
+  await new Promise(resolve => setTimeout(resolve, 15))
+  react.render()
+  const ready = overlay.component({ t })
+  assert.deepEqual(
+    findAll(ready, node => node.type === 'pre').map(node => rawText(node)),
+    [source])
+  assert.equal(hasToken(ready, 'key'), true)
+  assert.equal(hasToken(ready, 'keyword'), true)
+  assert.match(treeText(ready), /Output YAML/)
+  assert.equal(treeText(ready).includes('A.B'), false)
+
+  findAll(ready, node => node.type === 'button' && node.props.className === 'dsh-toolview-fmt-close')[0]
+    .props.onClick()
+  react.render()
+  assert.equal(overlay.component({ t }), null)
+})
+
+test('leaves non-YAML and scalar outputs without native controls', () => {
+  const { react, t, toolRegistrations } = setup()
+  const tool = toolRegistrations.find(item => item.options.key === 'mcp__example__lookup')
+  const block = {
+    kind: 'tool-result',
+    callId: 'plain',
+    name: 'mcp__example__lookup',
+    call: { name: 'mcp__example__lookup', argsRaw: '{"symbol":"A.B"}' },
+    content: [{ type: 'text', text: 'Error: failed' }],
+    isError: false,
+    subCalls: [],
+  }
+  react.render()
+  const card = tool.component({
+    t,
+    phase: 'result',
+    block,
+    callId: 'plain',
+    toolName: 'mcp__example__lookup',
+    useDisclosure: () => ({ expanded: true, toggle() {} }),
+  })
+  const texts = findAll(card, node => node.props.className === 'dsh-toolview-fmt-io-text')
+  assert.equal(rawText(texts[1]), 'Error: failed')
+  assert.equal(hasToken(texts[1], 'key'), false)
+  assert.equal(findAll(card, node => node.props.role === 'radiogroup').length, 1)
+  assert.equal(findAll(card, node => node.props.className === 'dsh-toolview-fmt-preview-action').length, 1)
 })

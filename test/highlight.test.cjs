@@ -90,3 +90,34 @@ test('handles root scalars, block headers, comments, and nested sequences', () =
   assert.ok(textsOf(nested, 'key').includes('next'))
   assert.ok(textsOf(tokenizeYaml(documents[5]), 'comment').includes('# note'))
 })
+
+test('colors native YAML quotes, flow collections, inline comments, and block headers', () => {
+  const yaml = [
+    '# heading',
+    '"quoted key": "value: # inside"',
+    "'single key': 'it''s fine' # trailing",
+    'flow: {a: 1, b: [true, null, "x, y"]}',
+    '- - nested',
+    '  - |2-',
+    '    literal',
+    '',
+    'count: 12',
+  ].join('\n')
+  const tokens = tokenizeYaml(yaml)
+  assert.equal(rebuild(tokens), yaml)
+  assert.ok(textsOf(tokens, 'key').includes('"quoted key"'))
+  assert.ok(textsOf(tokens, 'key').includes("'single key'"))
+  assert.deepEqual(textsOf(tokens, 'key'), ['"quoted key"', "'single key'", 'flow', 'a', 'b', 'count'])
+  assert.ok(textsOf(tokens, 'string').includes('"value: # inside"'))
+  assert.ok(textsOf(tokens, 'string').includes("'it''s fine'"))
+  assert.ok(textsOf(tokens, 'string').includes('"x, y"'))
+  assert.ok(textsOf(tokens, 'comment').includes('# heading'))
+  assert.ok(textsOf(tokens, 'comment').includes('# trailing'))
+  assert.ok(textsOf(tokens, 'number').includes('12'))
+  assert.equal(textsOf(tokens, 'keyword').includes('true'), true)
+  assert.equal(textsOf(tokens, 'keyword').includes('null'), true)
+  assert.equal(textsOf(tokens, 'punctuation').includes('{'), true)
+  assert.equal(textsOf(tokens, 'punctuation').includes('['), true)
+  assert.ok(textsOf(tokens, 'punctuation').includes('|2-'))
+  assert.ok(textsOf(tokens, 'literal').some(text => text.includes('literal')))
+})

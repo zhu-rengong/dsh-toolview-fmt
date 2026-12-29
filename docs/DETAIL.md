@@ -17,17 +17,27 @@ Input and output are evaluated independently. A pane whose whole text parses as 
 - A text-only selector: Pretty, Raw, YAML. YAML is the initial mode. Pretty formats the JSON, Raw shows the recorded text, and YAML converts that pane to inline YAML. The selected item is highlighted with the host theme's primary text color; other items use the secondary color. There is no pill, border, or filled track.
 - A YAML preview icon with no visible label. It opens the dialog for that pane and never changes the inline mode.
 
-The controls are mutually exclusive within the selector; no control is disabled in another mode. Switching is immediate and keeps each pane independent. JSON validation runs when the card is expanded. Pretty JSON and YAML are generated only when first selected; preview YAML is generated on click. There is no configured size limit.
+An output pane whose whole text is one supported native YAML mapping or sequence receives the same preview icon and a two-state selector: Raw and YAML. YAML is the initial mode and colors the recorded document. Raw shows the same characters without syntax colors. There is no Pretty mode and no conversion or reformatting. A pane that looks like a YAML scalar, a short prose message, or a single-line block-style entry is not treated as native YAML.
+
+The controls are mutually exclusive within the selector; no control is disabled in another mode. Switching is immediate and keeps each pane independent. JSON and native YAML checks run when the card is expanded. Pretty JSON and converted YAML are generated only when first selected; preview YAML for JSON is generated on click. Native YAML needs no generation. There is no configured size limit.
 
 The selector is a generic option-list component driven by an options array, with roving focus and arrow, Home, and End navigation. Adding a fourth or fifth state only needs another option entry.
 
 ## Syntax colors
 
-Valid JSON in Pretty or Raw, inline YAML, and the YAML preview use syntax coloring from the host's existing `--shiki-token-*` variables. Keys, strings, numbers, keywords, punctuation, literal blocks, and comments map to the existing light and dark theme palette; no fixed color values are added. Raw mode remains character-for-character identical and only gains color spans. Plain text stays uncolored. Failed output keeps the semantic error color, and selecting or copying text still yields the original characters.
+Valid JSON in Pretty or Raw, inline or native YAML in YAML mode, and the YAML preview use syntax coloring from the host's existing `--shiki-token-*` variables. Keys, strings, numbers, keywords, punctuation, literal blocks, and comments map to the existing light and dark theme palette; no fixed color values are added. Enabling or disabling color never changes characters. Native YAML in Raw mode and plain text stay uncolored. Failed output keeps the semantic error color, and selecting or copying text still yields the original characters.
+
+## Native YAML recognition
+
+Only a complete final output is considered. Inputs continue to use JSON controls. JSON is checked first and keeps its existing mode set. If the output is not JSON, a conservative structural recognizer accepts one non-empty YAML document rooted in a mapping or sequence.
+
+The accepted subset covers block mappings and sequences, compact and indentless entries, quoted and plain scalars, literal and folded blocks, comments, flow collections, and a single document's `---` or `...` marker. It rejects scalar roots, ordinary prose, a lone block-style `key: value` or `- item` entry, mixed content, multiple documents, malformed structure, and unsupported advanced YAML such as anchors, aliases, tags, and explicit complex keys. Documents with multiple text blocks are judged from their joined visible text.
+
+The recognizer checks structure without decoding values. Duplicate keys and scalar spelling are preserved, and no YAML-to-JSON conversion exists. The scanner is iterative and has no configured size or nesting limit. Unconfirmed input falls back to the original plain presentation.
 
 ## Boundaries
 
-DSH does not expose a button seat inside the existing generic ToolRow. The plugin reproduces that row using public slots, host tokens, and host icon geometry under its own class names. It does not import host UI components or modify session data. Dedicated cards and auto-denied review rows bypass this view entirely.
+DSH does not expose a button seat inside the existing generic ToolRow. The plugin reproduces that row using public slots, host tokens, and host icon geometry under its own class names. It does not import host UI components or modify session data. Native YAML display is presentational only: the preview for a native document is its recorded text, while a JSON preview is converted on demand. Dedicated cards and auto-denied review rows bypass this view entirely.
 
 ## Model-facing results
 
@@ -37,4 +47,4 @@ The whole top-level output is checked from top to bottom, and the first applicab
 
 The same policy is available manually through `formatOrder`; it replaces the earlier `modelOutput` field without compatibility migration. Only a successful direct call whose entire result is one text block containing valid JSON is eligible. Tool inputs, errors, mixed content, `run_code` sub-dispatches, and tools with their own content finalization are untouched.
 
-Conversion uses iterative parsing and traversal, so no artificial size, node, or depth limit exists. The selected text is the canonical result shared by the model, session log, and generic card. It is not a separate model-only copy. A generic output pane containing YAML no longer offers the JSON pane selector. Changes affect future calls only, and downstream DSH policies can still replace or truncate the result.
+Conversion uses iterative parsing and traversal, so no artificial size, node, or depth limit exists. The selected text is the canonical result shared by the model, session log, and generic card. It is not a separate model-only copy. A converted generic output is recognized as native YAML and gets the Raw/YAML selector and YAML preview without changing its text. Changes affect future calls only, and downstream DSH policies can still replace or truncate the result.

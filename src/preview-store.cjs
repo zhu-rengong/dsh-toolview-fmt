@@ -25,12 +25,11 @@ function createPreviewStore(convert, options = {}) {
       toolName: request.toolName,
     }
     publish()
-    const text = request.text
     pending = schedule(() => {
       pending = null
       if (snapshot?.id !== id) return
       try {
-        const result = convert(text)
+        const result = convert(request)
         snapshot = {
           status: 'ready',
           id,

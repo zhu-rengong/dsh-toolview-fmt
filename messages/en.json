@@ -12,7 +12,7 @@
   "output": "Output",
   "inputYaml": "Input YAML",
   "outputYaml": "Output YAML",
-  "converting": "Converting to YAML...",
+  "preparingPreview": "Preparing YAML preview...",
   "previewError": "Could not prepare this YAML preview.",
   "close": "Close",
   "preparing": "Preparing",

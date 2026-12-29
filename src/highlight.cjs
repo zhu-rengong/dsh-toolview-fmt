@@ -1,7 +1,7 @@
 'use strict'
 
 const NUMBER_PATTERN = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/
-const YAML_BLOCK_HEADER = /^\|[1-9]?[+-]?$/
+const YAML_BLOCK_HEADER = /^[|>](?:([+-])([1-9])?|([1-9])([+-])?)?$/
 const JSON_PUNCTUATION = new Set(['{', '}', '[', ']', ',', ':'])
 
 function push(tokens, type, text) {
@@ -68,13 +68,25 @@ function tokenizeJson(text) {
 }
 
 function scanQuoted(text, start) {
+  const quote = text[start]
   let position = start + 1
   while (position < text.length) {
+    if (quote === "'") {
+      if (text[position] !== "'") {
+        position += 1
+        continue
+      }
+      if (text[position + 1] === "'") {
+        position += 2
+        continue
+      }
+      return position + 1
+    }
     if (text[position] === '\\') {
       position += 2
       continue
     }
-    if (text[position] === '"') return position + 1
+    if (text[position] === quote) return position + 1
     position += 1
   }
   return text.length
@@ -86,25 +98,104 @@ function leadingSpaces(line) {
   return count
 }
 
-function tokenizeScalar(tokens, text) {
-  if (text === '') return null
-  if (YAML_BLOCK_HEADER.test(text)) {
-    push(tokens, 'punctuation', text)
+function isWhiteSpace(char) {
+  return char === ' ' || char === '\t'
+}
+
+function findComment(text, start = 0) {
+  let position = start
+  while (position < text.length) {
+    const char = text[position]
+    if (char === "'" || char === '"') {
+      position = scanQuoted(text, position)
+      continue
+    }
+    if (char === '#' && (position === start || isWhiteSpace(text[position - 1]))) return position
+    position += 1
+  }
+  return -1
+}
+
+function blockHeaderEnd(text) {
+  const comment = findComment(text)
+  const code = text.slice(0, comment === -1 ? text.length : comment).trim()
+  return YAML_BLOCK_HEADER.test(code) ? code.length : -1
+}
+
+function classifyWord(tokens, word, isKey) {
+  if (word === '') return
+  if (isKey) {
+    push(tokens, 'key', word)
+    return
+  }
+  if (word === 'true' || word === 'false' || word === 'null') push(tokens, 'keyword', word)
+  else if (NUMBER_PATTERN.test(word)) push(tokens, 'number', word)
+  else push(tokens, 'string', word)
+}
+
+function tokenizeInline(tokens, text) {
+  const headerLength = blockHeaderEnd(text)
+  if (headerLength !== -1) {
+    const comment = findComment(text)
+    const limit = comment === -1 ? text.length : comment
+    const code = text.slice(0, limit).trim()
+    const start = text.indexOf(code)
+    push(tokens, 'plain', text.slice(0, start))
+    push(tokens, 'punctuation', code)
+    const end = start + code.length
+    push(tokens, 'plain', text.slice(end, limit))
+    if (comment !== -1) push(tokens, 'comment', text.slice(comment))
     return true
   }
-  if (text === '{}' || text === '[]') {
-    push(tokens, 'punctuation', text)
-    return false
+  let position = 0
+  while (position < text.length) {
+    const char = text[position]
+    if (isWhiteSpace(char)) {
+      let end = position + 1
+      while (end < text.length && isWhiteSpace(text[end])) end += 1
+      push(tokens, 'plain', text.slice(position, end))
+      position = end
+      continue
+    }
+    if (char === '#' && (position === 0 || isWhiteSpace(text[position - 1]))) {
+      push(tokens, 'comment', text.slice(position))
+      return false
+    }
+    if (char === '{' || char === '}' || char === '[' || char === ']' || char === ',' || char === ':') {
+      push(tokens, 'punctuation', char)
+      position += 1
+      continue
+    }
+    if (char === "'" || char === '"') {
+      const end = scanQuoted(text, position)
+      let lookahead = end
+      while (lookahead < text.length && isWhiteSpace(text[lookahead])) lookahead += 1
+      const isKey = text[lookahead] === ':'
+      push(tokens, isKey ? 'key' : 'string', text.slice(position, end))
+      position = end
+      continue
+    }
+    let end = position
+    while (end < text.length) {
+      const next = text[end]
+      if (isWhiteSpace(next) || next === '{' || next === '}' || next === '[' || next === ']' || next === ',') break
+      if (next === ':') {
+        const following = text[end + 1]
+        if (following === undefined || isWhiteSpace(following)
+          || following === '{' || following === '}' || following === '[' || following === ']' || following === ',') break
+      }
+      end += 1
+    }
+    if (end === position) {
+      push(tokens, 'plain', char)
+      position += 1
+      continue
+    }
+    let lookahead = end
+    while (lookahead < text.length && isWhiteSpace(text[lookahead])) lookahead += 1
+    classifyWord(tokens, text.slice(position, end), text[lookahead] === ':')
+    position = end
   }
-  if (text.startsWith('"')) {
-    const end = scanQuoted(text, 0)
-    push(tokens, 'string', text.slice(0, end))
-    push(tokens, 'plain', text.slice(end))
-    return false
-  }
-  if (text === 'true' || text === 'false' || text === 'null') push(tokens, 'keyword', text)
-  else if (NUMBER_PATTERN.test(text)) push(tokens, 'number', text)
-  else push(tokens, 'string', text)
   return false
 }
 
@@ -116,33 +207,48 @@ function tokenizeLine(tokens, line) {
     push(tokens, 'comment', line.slice(position))
     return null
   }
-  while (line.startsWith('- ', position)) {
+  while (line[position] === '-' && (position + 1 === line.length || isWhiteSpace(line[position + 1]))) {
     push(tokens, 'punctuation', '-')
-    push(tokens, 'plain', ' ')
-    position += 2
+    position += 1
+    while (position < line.length && isWhiteSpace(line[position])) {
+      push(tokens, 'plain', line[position])
+      position += 1
+    }
   }
   if (position >= line.length) return null
-
-  if (line[position] === '"') {
-    const end = scanQuoted(line, position)
-    if (line[end] === ':' && (end + 1 === line.length || line[end + 1] === ' ')) {
-      push(tokens, 'key', line.slice(position, end))
-      push(tokens, 'punctuation', ':')
-      position = end + 1
+  if (line[position] === '#') {
+    push(tokens, 'comment', line.slice(position))
+    return null
+  }
+  if (line[position] !== '{' && line[position] !== '[') {
+    const comment = findComment(line, position)
+    const limit = comment === -1 ? line.length : comment
+    let colon = -1
+    if (line[position] === "'" || line[position] === '"') {
+      const end = scanQuoted(line, position)
+      if (line[end] === ':' && (end + 1 === limit || isWhiteSpace(line[end + 1]))) colon = end
+    } else {
+      for (let index = position; index < limit; index += 1) {
+        if (line[index] === ':' && (index + 1 === limit || isWhiteSpace(line[index + 1]))) {
+          colon = index
+          break
+        }
+      }
     }
-  } else {
-    const keyMatch = /^[A-Za-z_][A-Za-z0-9_-]*:(?= |$)/.exec(line.slice(position))
-    if (keyMatch !== null) {
-      push(tokens, 'key', keyMatch[0].slice(0, -1))
+    if (colon !== -1) {
+      const key = line.slice(position, colon)
+      const trimmedKey = key.trimEnd()
+      push(tokens, 'key', trimmedKey)
+      push(tokens, 'plain', key.slice(trimmedKey.length))
       push(tokens, 'punctuation', ':')
-      position += keyMatch[0].length
+      position = colon + 1
+      while (position < limit && isWhiteSpace(line[position])) {
+        push(tokens, 'plain', line[position])
+        position += 1
+      }
     }
   }
-  if (line[position] === ' ') {
-    push(tokens, 'plain', ' ')
-    position += 1
-  }
-  const block = tokenizeScalar(tokens, line.slice(position))
+  const block = tokenizeInline(tokens, line.slice(position))
   return block ? indent : null
 }
 

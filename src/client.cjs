@@ -15,7 +15,8 @@ const cssText = require('./client.css.cjs')
 
 const NS = 'dsh-toolview-fmt'
 const h = React.createElement
-const previewStore = createPreviewStore(formatYamlText)
+const previewStore = createPreviewStore(request =>
+  request.format === 'yaml' ? request.text : formatYamlText(request.text))
 const ChoiceSwitch = createChoiceSwitch(React)
 const SettingsPage = createSettingsPage(React)
 
@@ -122,9 +123,9 @@ function VariantIcon({ variant }) {
 }
 
 function paneText(pane, mode, cache) {
-  if (mode === 'raw' || !pane.canYaml) return pane.rawText
-  if (cache.source !== pane.yamlText) {
-    cache.source = pane.yamlText
+  if (pane.format !== 'json' || mode === 'raw') return pane.rawText
+  if (cache.source !== pane.rawText) {
+    cache.source = pane.rawText
     cache.formatted = null
     cache.yaml = null
   }
@@ -132,8 +133,31 @@ function paneText(pane, mode, cache) {
     if (cache.formatted === null) cache.formatted = prettyJson(pane.tree)
     return cache.formatted
   }
-  if (cache.yaml === null) cache.yaml = formatYamlText(pane.yamlText)
+  if (cache.yaml === null) cache.yaml = formatYamlText(pane.rawText)
   return cache.yaml
+}
+
+function paneOptions(format, t) {
+  if (format === 'json') {
+    return [
+      { value: 'formatted', label: t('modeFormatted') },
+      { value: 'raw', label: t('modeRaw') },
+      { value: 'yaml', label: t('modeYaml') },
+    ]
+  }
+  if (format === 'yaml') {
+    return [
+      { value: 'raw', label: t('modeRaw') },
+      { value: 'yaml', label: t('modeYaml') },
+    ]
+  }
+  return []
+}
+
+function paneLanguage(pane, mode) {
+  if (pane.format === 'yaml') return mode === 'yaml' ? 'yaml' : null
+  if (pane.format === 'json') return mode === 'yaml' ? 'yaml' : 'json'
+  return null
 }
 
 function HighlightedText({ text, language }) {
@@ -151,24 +175,21 @@ function HighlightedText({ text, language }) {
 
 function IOPane({ direction, pane, mode, onModeChange, toolName, t, failed, cache }) {
   const title = direction === 'input' ? t('input') : t('output')
-  const options = [
-    { value: 'formatted', label: t('modeFormatted') },
-    { value: 'raw', label: t('modeRaw') },
-    { value: 'yaml', label: t('modeYaml') },
-  ]
-  const text = paneText(pane, mode, cache)
-  const language = pane.canYaml ? (mode === 'yaml' ? 'yaml' : 'json') : null
+  const options = paneOptions(pane.format, t)
+  const selected = options.some(option => option.value === mode) ? mode : 'yaml'
+  const text = paneText(pane, selected, cache)
+  const language = paneLanguage(pane, selected)
   return h('div', { className: 'dsh-toolview-fmt-io-section', 'data-pane': direction },
     h('span', { className: 'dsh-toolview-fmt-io-label' }, title),
     h('span', {
       className: 'dsh-toolview-fmt-io-text',
       'data-error': failed || undefined,
     }, language === null ? text : h(HighlightedText, { text, language })),
-    pane.canYaml
+    pane.format !== null
       ? h('div', { className: 'dsh-toolview-fmt-pane-tools' },
         h(ChoiceSwitch, {
           options,
-          value: mode,
+          value: selected,
           onChange: onModeChange,
           label: `${t('displayMode')}: ${title}`,
         }),
@@ -177,7 +198,12 @@ function IOPane({ direction, pane, mode, onModeChange, toolName, t, failed, cach
           className: 'dsh-toolview-fmt-preview-action',
           title: t('viewYamlTitle'),
           'aria-label': t(direction === 'input' ? 'openInputYaml' : 'openOutputYaml', { name: toolName }),
-          onClick: () => previewStore.open({ kind: direction, toolName, text: pane.yamlText }),
+          onClick: () => previewStore.open({
+            kind: direction,
+            toolName,
+            text: pane.rawText,
+            format: pane.format,
+          }),
         }, h(EyeIcon)))
       : null)
 }
@@ -203,7 +229,8 @@ function ToolCard(props) {
   const bodyId = `dsh-toolview-fmt-body-${props.callId}`
   const hasInput = panes !== null && panes.input.rawText !== null
   const hasOutput = panes !== null && panes.output.rawText !== null && panes.output.rawText !== ''
-  const hasAction = (hasInput && panes.input.canYaml) || (hasOutput && panes.output.canYaml)
+  const hasAction = (hasInput && panes.input.format !== null)
+    || (hasOutput && panes.output.format !== null)
   const status = state === 'completed' ? '' : t(state)
 
   function setMode(direction, mode) {
@@ -340,7 +367,7 @@ function PreviewOverlay({ t }) {
   const direction = t(preview.kind === 'input' ? 'inputYaml' : 'outputYaml')
   let content
   if (preview.status === 'loading') {
-    content = h('p', { className: 'dsh-toolview-fmt-notice' }, t('converting'))
+    content = h('p', { className: 'dsh-toolview-fmt-notice' }, t('preparingPreview'))
   } else if (preview.status === 'error') {
     content = h('p', { className: 'dsh-toolview-fmt-notice' }, t('previewError'))
   } else {

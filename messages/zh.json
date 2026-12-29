@@ -12,7 +12,7 @@
   "output": "输出",
   "inputYaml": "输入 YAML",
   "outputYaml": "输出 YAML",
-  "converting": "正在转换为 YAML…",
+  "preparingPreview": "正在准备 YAML 预览…",
   "previewError": "无法生成此 YAML 预览。",
   "close": "关闭",
   "preparing": "准备中",

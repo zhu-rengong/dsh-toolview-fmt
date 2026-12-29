@@ -1,6 +1,6 @@
 {
   "name": "dsh-toolview-fmt",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "description": "Adds JSON/YAML preview controls to generic tool cards and an ordered YAML, JSON, and raw output policy for the model.",
   "type": "module",
