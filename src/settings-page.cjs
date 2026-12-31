@@ -53,42 +53,68 @@ function createSettingsPage(React) {
         h('p', { className: 'dsh-toolview-fmt-settings-rule' }, t('settingsRule'))),
       loading
         ? null
-        : h('ol', {
-          className: 'dsh-toolview-fmt-settings-list',
-          'aria-labelledby': 'dsh-toolview-fmt-settings-title',
-        }, snapshot.rows.map(row => {
-          const copy = formatCopy(row.format, t)
-          return h('li', {
-            key: row.format,
-            className: 'dsh-toolview-fmt-settings-row',
-            'data-format': row.format,
-            'data-unreachable': row.unreachable || undefined,
-          },
-          h('span', { className: 'dsh-toolview-fmt-settings-position', 'aria-hidden': 'true' }, String(row.index + 1)),
-          h('div', { className: 'dsh-toolview-fmt-settings-copy' },
-            h('span', { className: 'dsh-toolview-fmt-settings-name' }, copy.title),
-            h('span', { className: 'dsh-toolview-fmt-settings-description' }, copy.description),
-            row.unreachable
-              ? h('span', { className: 'dsh-toolview-fmt-settings-warning' }, t('settingsUnreachable'))
-              : null),
-          h('div', { className: 'dsh-toolview-fmt-settings-actions' },
+        : h('div', { className: 'dsh-toolview-fmt-settings-policy' },
+          h('div', { className: 'dsh-toolview-fmt-settings-option' },
+            h('div', { className: 'dsh-toolview-fmt-settings-option-copy' },
+              h('span', {
+                id: 'dsh-toolview-fmt-settings-auto-yaml-label',
+                className: 'dsh-toolview-fmt-settings-name',
+              }, t('settingsAutoYaml')),
+              h('span', {
+                id: 'dsh-toolview-fmt-settings-auto-yaml-description',
+                className: 'dsh-toolview-fmt-settings-description',
+              }, t('settingsAutoYamlDescription'))),
             h('button', {
               type: 'button',
-              className: 'dsh-toolview-fmt-settings-move',
-              'aria-label': t('moveUp', { format: copy.title }),
-              title: t('moveUp', { format: copy.title }),
-              disabled: disabled || row.index === 0,
-              onClick: () => { void controller.move(row.format, -1) },
-            }, h(ArrowIcon, { up: true })),
-            h('button', {
-              type: 'button',
-              className: 'dsh-toolview-fmt-settings-move',
-              'aria-label': t('moveDown', { format: copy.title }),
-              title: t('moveDown', { format: copy.title }),
-              disabled: disabled || row.index === snapshot.order.length - 1,
-              onClick: () => { void controller.move(row.format, 1) },
-            }, h(ArrowIcon, { up: false }))))
-        })),
+              role: 'switch',
+              className: 'dsh-toolview-fmt-settings-switch',
+              'aria-checked': snapshot.autoConvertYaml,
+              'aria-labelledby': 'dsh-toolview-fmt-settings-auto-yaml-label',
+              'aria-describedby': 'dsh-toolview-fmt-settings-auto-yaml-description',
+              disabled,
+              onClick: () => { void controller.setAutoConvertYaml(!snapshot.autoConvertYaml) },
+            }, h('span', { className: 'dsh-toolview-fmt-settings-switch-thumb', 'aria-hidden': 'true' }))),
+          h('ol', {
+            className: 'dsh-toolview-fmt-settings-list',
+            'aria-labelledby': 'dsh-toolview-fmt-settings-title',
+          }, snapshot.rows.map(row => {
+            const copy = formatCopy(row.format, t)
+            const yamlSkipped = row.format === 'yaml' && !snapshot.autoConvertYaml
+            const warning = yamlSkipped
+              ? t('settingsYamlSkipped')
+              : row.unreachable ? t('settingsUnreachable') : null
+            return h('li', {
+              key: row.format,
+              className: 'dsh-toolview-fmt-settings-row',
+              'data-format': row.format,
+              'data-unreachable': row.unreachable || undefined,
+              'data-skipped': yamlSkipped || undefined,
+            },
+            h('span', { className: 'dsh-toolview-fmt-settings-position', 'aria-hidden': 'true' }, String(row.index + 1)),
+            h('div', { className: 'dsh-toolview-fmt-settings-copy' },
+              h('span', { className: 'dsh-toolview-fmt-settings-name' }, copy.title),
+              h('span', { className: 'dsh-toolview-fmt-settings-description' }, copy.description),
+              warning === null
+                ? null
+                : h('span', { className: 'dsh-toolview-fmt-settings-warning' }, warning)),
+            h('div', { className: 'dsh-toolview-fmt-settings-actions' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-toolview-fmt-settings-move',
+                'aria-label': t('moveUp', { format: copy.title }),
+                title: t('moveUp', { format: copy.title }),
+                disabled: disabled || row.index === 0,
+                onClick: () => { void controller.move(row.format, -1) },
+              }, h(ArrowIcon, { up: true })),
+              h('button', {
+                type: 'button',
+                className: 'dsh-toolview-fmt-settings-move',
+                'aria-label': t('moveDown', { format: copy.title }),
+                title: t('moveDown', { format: copy.title }),
+                disabled: disabled || row.index === snapshot.order.length - 1,
+                onClick: () => { void controller.move(row.format, 1) },
+              }, h(ArrowIcon, { up: false }))))
+          }))),
       h('p', {
         className: 'dsh-toolview-fmt-settings-status',
         'data-kind': statusKind,

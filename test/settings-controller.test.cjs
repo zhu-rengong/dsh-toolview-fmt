@@ -54,7 +54,9 @@ test('reports loading and read-only snapshots without allowing writes', async ()
   const loadingController = createSettingsController(loading)
   assert.equal(loadingController.getSnapshot().canWrite, false)
   assert.equal(loadingController.getSnapshot().rows.length, 3)
+  assert.equal(loadingController.getSnapshot().autoConvertYaml, true)
   assert.equal(await loadingController.move('yaml', 1), false)
+  assert.equal(await loadingController.setAutoConvertYaml(false), false)
   assert.equal(loading.calls.length, 0)
   loadingController.dispose()
 
@@ -62,6 +64,7 @@ test('reports loading and read-only snapshots without allowing writes', async ()
   const readOnlyController = createSettingsController(readOnly)
   assert.equal(readOnlyController.getSnapshot().writable, false)
   assert.equal(await readOnlyController.move('yaml', 1), false)
+  assert.equal(await readOnlyController.setAutoConvertYaml(false), false)
   assert.equal(readOnly.calls.length, 0)
   readOnlyController.dispose()
 })
@@ -116,6 +119,63 @@ test('boundary and unknown moves do not write', async () => {
   controller.dispose()
 })
 
+test('toggles YAML conversion with one boolean write and blocks overlapping edits', async () => {
+  const form = createForm()
+  const controller = createSettingsController(form)
+  const pending = deferred()
+  form.setResult(pending.promise)
+
+  const first = controller.setAutoConvertYaml(false)
+  assert.deepEqual(form.calls, [{ field: 'autoConvertYaml', value: false }])
+  assert.equal(controller.getSnapshot().autoConvertYaml, true)
+  assert.equal(controller.getSnapshot().writing, true)
+  assert.equal(controller.getSnapshot().canWrite, false)
+  assert.equal(await controller.setAutoConvertYaml(true), false)
+  assert.equal(await controller.move('yaml', 1), false)
+  assert.equal(form.calls.length, 1)
+
+  form.replace({ value: { ...form.state.value, autoConvertYaml: false } })
+  assert.equal(controller.getSnapshot().autoConvertYaml, false)
+  assert.deepEqual(controller.getSnapshot().order, ['yaml', 'json', 'raw'])
+  pending.resolve(true)
+  assert.equal(await first, true)
+  assert.equal(controller.getSnapshot().writing, false)
+  assert.equal(controller.getSnapshot().notice, 'saved')
+  controller.dispose()
+})
+
+test('the YAML switch ignores unchanged, invalid, and unsupported values', async () => {
+  const form = createForm({ value: { formatOrder: ['yaml', 'json', 'raw'], autoConvertYaml: false } })
+  const controller = createSettingsController(form)
+  assert.equal(controller.getSnapshot().autoConvertYaml, false)
+  assert.equal(await controller.setAutoConvertYaml(false), false)
+  assert.equal(await controller.setAutoConvertYaml('true'), false)
+  assert.equal(await controller.setAutoConvertYaml(1), false)
+  assert.equal(form.calls.length, 0)
+
+  form.replace({ value: { formatOrder: ['yaml', 'json', 'raw'], autoConvertYaml: 'invalid' } })
+  assert.equal(controller.getSnapshot().autoConvertYaml, true)
+  controller.dispose()
+})
+
+test('a failed YAML switch keeps the accepted value and reports the failure', async () => {
+  for (const [result, notice] of [
+    ['false', 'rejected'],
+    ['reject', 'failed'],
+    ['throw', 'failed'],
+  ]) {
+    const form = createForm()
+    const controller = createSettingsController(form)
+    form.setResult(result)
+    assert.equal(await controller.setAutoConvertYaml(false), false)
+    assert.equal(controller.getSnapshot().autoConvertYaml, true)
+    assert.equal(controller.getSnapshot().writing, false)
+    assert.equal(controller.getSnapshot().notice, notice)
+    assert.deepEqual(controller.getSnapshot().order, ['yaml', 'json', 'raw'])
+    controller.dispose()
+  }
+})
+
 test('refused and rejected writes keep the accepted order and report their cause', async () => {
   const refused = createForm()
   const refusedController = createSettingsController(refused)
@@ -153,11 +213,12 @@ test('external updates change rows and clear stale notices once idle', async () 
   assert.equal(controller.getSnapshot().notice, 'rejected')
 
   form.replace({
-    value: { formatOrder: ['raw', 'yaml', 'json'] },
+    value: { formatOrder: ['raw', 'yaml', 'json'], autoConvertYaml: false },
     writable: false,
   })
   assert.equal(controller.getSnapshot().notice, null)
   assert.equal(controller.getSnapshot().writable, false)
+  assert.equal(controller.getSnapshot().autoConvertYaml, false)
   assert.deepEqual(controller.getSnapshot().rows.map(row => row.unreachable), [false, true, true])
   assert.equal(controller.getSnapshot().canWrite, false)
   controller.dispose()

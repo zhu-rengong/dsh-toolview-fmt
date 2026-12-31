@@ -544,6 +544,75 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
+.dsh-toolview-fmt-settings-policy {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dsh-toolview-fmt-settings-option {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.dsh-toolview-fmt-settings-option-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.dsh-toolview-fmt-settings-switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: 999px;
+  outline: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.dsh-toolview-fmt-settings-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-secondary);
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.dsh-toolview-fmt-settings-switch[aria-checked="true"] {
+  border-color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-brand-primary);
+}
+
+.dsh-toolview-fmt-settings-switch[aria-checked="true"] .dsh-toolview-fmt-settings-switch-thumb {
+  transform: translateX(16px);
+  background: var(--dsw-alias-bg-base);
+}
+
+.dsh-toolview-fmt-settings-switch:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
+}
+
+.dsh-toolview-fmt-settings-switch:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
 .dsh-toolview-fmt-settings-list {
   margin: 0;
   padding: 0;
@@ -609,11 +678,15 @@
 
 .dsh-toolview-fmt-settings-row[data-unreachable] .dsh-toolview-fmt-settings-position,
 .dsh-toolview-fmt-settings-row[data-unreachable] .dsh-toolview-fmt-settings-name,
-.dsh-toolview-fmt-settings-row[data-unreachable] .dsh-toolview-fmt-settings-description {
+.dsh-toolview-fmt-settings-row[data-unreachable] .dsh-toolview-fmt-settings-description,
+.dsh-toolview-fmt-settings-row[data-skipped] .dsh-toolview-fmt-settings-position,
+.dsh-toolview-fmt-settings-row[data-skipped] .dsh-toolview-fmt-settings-name,
+.dsh-toolview-fmt-settings-row[data-skipped] .dsh-toolview-fmt-settings-description {
   color: var(--dsw-alias-label-tertiary);
 }
 
-.dsh-toolview-fmt-settings-row[data-unreachable] .dsh-toolview-fmt-settings-name {
+.dsh-toolview-fmt-settings-row[data-unreachable] .dsh-toolview-fmt-settings-name,
+.dsh-toolview-fmt-settings-row[data-skipped] .dsh-toolview-fmt-settings-name {
   font-weight: 400;
 }
 
@@ -669,4 +742,11 @@
 
 .dsh-toolview-fmt-settings-status[data-kind="readonly"] {
   color: var(--dsw-alias-state-warn-label);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsh-toolview-fmt-settings-switch,
+  .dsh-toolview-fmt-settings-switch-thumb {
+    transition: none;
+  }
 }

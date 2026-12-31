@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "工具 YAML 预览",
-    "description": "为工具卡添加预览，并允许按 YAML、格式化 JSON、原文的顺序决定模型读取的有效结果。",
+    "description": "为工具卡添加预览，允许开关 JSON 转 YAML，并按 YAML、格式化 JSON、原文的顺序决定模型读取的有效结果。",
     "detail": "docs/DETAIL.md"
   }
 }

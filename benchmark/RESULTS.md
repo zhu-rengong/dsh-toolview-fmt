@@ -163,3 +163,15 @@ Recorded on 2026-12-29 with Node `v24.22.3` on Windows x64, Intel Xeon E5-2690 v
 | tokenize method-source YAML | 88,251 | 11,331 |
 
 Recognition of the generated method-source document includes the complete structural scan. The prose case still splits the whole 156 KB output into lines, but exits on the first line before attempting further structure. YAML tokenization now recognizes quoted keys, flow punctuation, and inline comments, so the existing method-source tokenization case moved from 58,438 ns/op in 0.9.0 to 88,251 ns/op here; tokenization remains lossless and runs once per displayed text.
+
+## YAML conversion switch 0.13.0
+
+Recorded on 2026-12-31 with Node `v24.22.3` on Windows x64, Intel Xeon E5-2690 v4. Command: `npm run bench`. The same 100 ms warmup, 7 samples, and median reporting apply.
+
+| Case | ns/op | ops/s |
+| --- | ---: | ---: |
+| model: default order formats reference result | 740,522 | 1,350 |
+| model: YAML off falls back to formatted JSON | 385,340 | 2,595 |
+| model: YAML off stops at raw before JSON | 92 | 10,897,711 |
+
+Skipping YAML avoids its safety analysis, so the same reference result reaches formatted JSON about 1.9× faster while preserving the saved order. When raw precedes JSON, the skipped YAML candidate returns before JSON parsing. No conversion algorithm changed in this release.

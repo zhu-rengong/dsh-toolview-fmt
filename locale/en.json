@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Tool YAML preview",
-    "description": "Adds tool-card previews plus an ordered YAML, formatted JSON, and raw policy for model-facing tool results.",
+    "description": "Adds tool-card previews plus a YAML conversion switch and an ordered YAML, formatted JSON, and raw policy for model-facing tool results.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -38,12 +38,16 @@ function textOf(node) {
   return textOf(node.children)
 }
 
-function createForm(order = ['yaml', 'json', 'raw']) {
+function createForm(order = ['yaml', 'json', 'raw'], autoConvertYaml = true) {
   const listeners = new Set()
   let result = null
   const form = {
     calls: [],
-    state: { status: 'ready', writable: true, value: { formatOrder: order } },
+    state: {
+      status: 'ready',
+      writable: true,
+      value: { formatOrder: order, autoConvertYaml },
+    },
     setResult(value) { result = value },
     replace(patch) {
       form.state = { ...form.state, ...patch }
@@ -85,11 +89,17 @@ test('renders the accepted order as an accessible ordered list', () => {
   assert.equal(rows.some(row => row.props['data-unreachable']), false)
   assert.equal(findAll(tree, node => node.props.className === 'dsh-toolview-fmt-settings-warning').length, 0)
   const buttons = findAll(tree, node => node.type === 'button')
-  assert.equal(buttons.length, 6)
-  assert.equal(buttons[0].props.disabled, true)
-  assert.equal(buttons[0].props['aria-label'], 'Move YAML up')
-  assert.equal(buttons[1].props['aria-label'], 'Move YAML down')
-  assert.equal(buttons[5].props.disabled, true)
+  assert.equal(buttons.length, 7)
+  const moves = buttons.filter(button => button.props.className === 'dsh-toolview-fmt-settings-move')
+  assert.equal(moves[0].props.disabled, true)
+  assert.equal(moves[0].props['aria-label'], 'Move YAML up')
+  assert.equal(moves[1].props['aria-label'], 'Move YAML down')
+  assert.equal(moves[5].props.disabled, true)
+  const toggle = findAll(tree, node => node.props.role === 'switch')[0]
+  assert.equal(toggle.props['aria-checked'], true)
+  assert.equal(toggle.props.disabled, false)
+  assert.equal(toggle.props['aria-labelledby'], 'dsh-toolview-fmt-settings-auto-yaml-label')
+  assert.equal(toggle.props['aria-describedby'], 'dsh-toolview-fmt-settings-auto-yaml-description')
   const status = findAll(tree, node => node.props.role === 'status')[0]
   assert.equal(status.props['aria-live'], 'polite')
   assert.equal(status.children[0], '')
@@ -145,12 +155,13 @@ test('clicking move writes once, shows progress, and confirms the accepted order
   const controller = createSettingsController(form)
   const pending = deferred()
   form.setResult(pending.promise)
-  const downYaml = findAll(render(controller), node => node.type === 'button')[1]
+  const downYaml = findAll(render(controller), node =>
+    node.type === 'button' && node.props['aria-label'] === 'Move YAML down')[0]
   downYaml.props.onClick()
   assert.deepEqual(form.calls, [{ field: 'formatOrder', value: ['json', 'yaml', 'raw'] }])
 
   const pendingTree = render(controller)
-  assert.equal(textOf(findAll(pendingTree, node => node.props.role === 'status')[0]), 'Saving order…')
+  assert.equal(textOf(findAll(pendingTree, node => node.props.role === 'status')[0]), 'Saving settings…')
   assert.equal(findAll(pendingTree, node => node.type === 'button').every(button => button.props.disabled), true)
   assert.deepEqual(findAll(pendingTree, node => node.type === 'li').map(row => row.props['data-format']), ['yaml', 'json', 'raw'])
 
@@ -159,15 +170,15 @@ test('clicking move writes once, shows progress, and confirms the accepted order
   await Promise.resolve()
   await Promise.resolve()
   const savedTree = render(controller)
-  assert.equal(textOf(findAll(savedTree, node => node.props.role === 'status')[0]), 'Order saved.')
+  assert.equal(textOf(findAll(savedTree, node => node.props.role === 'status')[0]), 'Settings saved.')
   assert.deepEqual(findAll(savedTree, node => node.type === 'li').map(row => row.props['data-format']), ['json', 'yaml', 'raw'])
   controller.dispose()
 })
 
 test('refusal and transport errors are announced as errors without changing rows', async () => {
   for (const [result, message] of [
-    [Promise.resolve(false), 'Could not save this order. The last accepted order is shown.'],
-    [Promise.reject(new Error('offline')), 'Could not reach DSH. The last accepted order is shown.'],
+    [Promise.resolve(false), 'Could not save this setting. The last accepted setting is shown.'],
+    [Promise.reject(new Error('offline')), 'Could not reach DSH. The last accepted setting is shown.'],
   ]) {
     const form = createForm()
     const controller = createSettingsController(form)
@@ -180,4 +191,60 @@ test('refusal and transport errors are announced as errors without changing rows
     assert.deepEqual(findAll(tree, node => node.type === 'li').map(row => row.props['data-format']), ['yaml', 'json', 'raw'])
     controller.dispose()
   }
+})
+
+test('clicking the switch writes a boolean without optimistic UI and saves the accepted value', async () => {
+  const form = createForm()
+  const controller = createSettingsController(form)
+  const pending = deferred()
+  form.setResult(pending.promise)
+  const toggle = findAll(render(controller), node => node.props.role === 'switch')[0]
+  toggle.props.onClick()
+  assert.deepEqual(form.calls, [{ field: 'autoConvertYaml', value: false }])
+
+  const pendingTree = render(controller)
+  assert.equal(findAll(pendingTree, node => node.props.role === 'switch')[0].props['aria-checked'], true)
+  assert.equal(findAll(pendingTree, node => node.props.role === 'switch')[0].props.disabled, true)
+  assert.equal(findAll(pendingTree, node => node.type === 'button').every(button => button.props.disabled), true)
+  assert.equal(textOf(findAll(pendingTree, node => node.props.role === 'status')[0]), 'Saving settings…')
+
+  form.replace({ value: { ...form.state.value, autoConvertYaml: false } })
+  pending.resolve(true)
+  await Promise.resolve()
+  await Promise.resolve()
+  const savedTree = render(controller)
+  assert.equal(findAll(savedTree, node => node.props.role === 'switch')[0].props['aria-checked'], false)
+  assert.equal(textOf(findAll(savedTree, node => node.props.role === 'status')[0]), 'Settings saved.')
+  const rows = findAll(savedTree, node => node.type === 'li')
+  assert.deepEqual(rows.map(row => row.props['data-skipped']), [true, undefined, undefined])
+  assert.match(textOf(rows[0]), /YAML conversion is off, so this format is skipped\./)
+  const yamlMoves = findAll(rows[0], node => node.props.className === 'dsh-toolview-fmt-settings-move')
+  assert.equal(yamlMoves[1].props.disabled, false)
+  controller.dispose()
+})
+
+test('YAML being off dims only its row and preserves the remaining reachability warnings', async () => {
+  const form = createForm(['yaml', 'raw', 'json'], false)
+  const controller = createSettingsController(form)
+  const tree = render(controller)
+  assert.equal(findAll(tree, node => node.props.role === 'switch')[0].props['aria-checked'], false)
+  const rows = findAll(tree, node => node.type === 'li')
+  assert.deepEqual(rows.map(row => row.props['data-skipped']), [true, undefined, undefined])
+  assert.deepEqual(rows.map(row => row.props['data-unreachable']), [undefined, undefined, true])
+  assert.match(textOf(rows[0]), /YAML conversion is off, so this format is skipped\./)
+  assert.match(textOf(rows[2]), /Placed after raw text, so this format never runs\./)
+  const yamlMoves = findAll(rows[0], node => node.props.className === 'dsh-toolview-fmt-settings-move')
+  assert.equal(yamlMoves[0].props.disabled, true)
+  assert.equal(yamlMoves[1].props.disabled, false)
+
+  findAll(tree, node => node.props.role === 'switch')[0].props.onClick()
+  await Promise.resolve()
+  await Promise.resolve()
+  const enabled = render(controller)
+  const enabledRows = findAll(enabled, node => node.type === 'li')
+  assert.deepEqual(enabledRows.map(row => row.props['data-skipped']), [undefined, undefined, undefined])
+  assert.equal(enabledRows[0].props['data-unreachable'], undefined)
+  assert.equal(textOf(enabledRows[0]).includes('YAML conversion is off'), false)
+  assert.equal(findAll(enabled, node => node.props.role === 'switch')[0].props['aria-checked'], true)
+  controller.dispose()
 })

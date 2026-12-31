@@ -1,8 +1,11 @@
 'use strict'
 
 const {
+  AUTO_CONVERT_YAML_FIELD,
+  DEFAULT_AUTO_CONVERT_YAML,
   DEFAULT_FORMAT_ORDER,
   FORMAT_FIELD,
+  isAutoConvertYaml,
   isFormatOrder,
   moveFormat,
   rowsForOrder,
@@ -11,6 +14,9 @@ const {
 function controllerSnapshot(form, state) {
   const value = form.getSnapshot()
   const order = isFormatOrder(value.value?.[FORMAT_FIELD]) ? value.value[FORMAT_FIELD] : [...DEFAULT_FORMAT_ORDER]
+  const autoConvertYaml = isAutoConvertYaml(value.value?.[AUTO_CONVERT_YAML_FIELD])
+    ? value.value[AUTO_CONVERT_YAML_FIELD]
+    : DEFAULT_AUTO_CONVERT_YAML
   const ready = value.status === 'ready'
   return {
     status: value.status,
@@ -18,6 +24,7 @@ function controllerSnapshot(form, state) {
     canWrite: ready && value.writable === true && !state.writing,
     writing: state.writing,
     notice: state.notice,
+    autoConvertYaml,
     order,
     rows: rowsForOrder(order),
   }
@@ -41,17 +48,13 @@ function createSettingsController(form) {
     publish()
   })
 
-  function move(format, direction) {
-    if (disposed || snapshot.writing || !snapshot.canWrite) return Promise.resolve(false)
-    const index = snapshot.order.indexOf(format)
-    const next = moveFormat(snapshot.order, index, direction)
-    if (index < 0 || next === snapshot.order) return Promise.resolve(false)
+  function write(field, value) {
     state.writing = true
     state.notice = null
     publish()
     let request
     try {
-      request = Promise.resolve(form.set(FORMAT_FIELD, next))
+      request = Promise.resolve(form.set(field, value))
     } catch (error) {
       request = Promise.reject(error)
     }
@@ -70,6 +73,20 @@ function createSettingsController(form) {
     })
   }
 
+  function move(format, direction) {
+    if (disposed || snapshot.writing || !snapshot.canWrite) return Promise.resolve(false)
+    const index = snapshot.order.indexOf(format)
+    const next = moveFormat(snapshot.order, index, direction)
+    if (index < 0 || next === snapshot.order) return Promise.resolve(false)
+    return write(FORMAT_FIELD, next)
+  }
+
+  function setAutoConvertYaml(value) {
+    if (disposed || snapshot.writing || !snapshot.canWrite) return Promise.resolve(false)
+    if (!isAutoConvertYaml(value) || value === snapshot.autoConvertYaml) return Promise.resolve(false)
+    return write(AUTO_CONVERT_YAML_FIELD, value)
+  }
+
   function dispose() {
     if (disposed) return
     disposed = true
@@ -85,6 +102,7 @@ function createSettingsController(form) {
       return () => { listeners.delete(listener) }
     },
     move,
+    setAutoConvertYaml,
     dispose,
   }
 }

@@ -2,8 +2,14 @@
 
 const FORMAT_SETTINGS_NAMESPACE = 'dsh-toolview-fmt'
 const FORMAT_FIELD = 'formatOrder'
+const AUTO_CONVERT_YAML_FIELD = 'autoConvertYaml'
 const FORMAT_VALUES = Object.freeze(['yaml', 'json', 'raw'])
 const DEFAULT_FORMAT_ORDER = Object.freeze(['yaml', 'json', 'raw'])
+const DEFAULT_AUTO_CONVERT_YAML = true
+
+function isAutoConvertYaml(value) {
+  return typeof value === 'boolean'
+}
 
 function isFormatOrder(value) {
   if (!Array.isArray(value) || value.length !== FORMAT_VALUES.length) return false
@@ -38,11 +44,14 @@ function moveFormat(order, index, direction) {
 }
 
 module.exports = {
+  AUTO_CONVERT_YAML_FIELD,
+  DEFAULT_AUTO_CONVERT_YAML,
   DEFAULT_FORMAT_ORDER,
   FORMAT_FIELD,
   FORMAT_SETTINGS_NAMESPACE,
   FORMAT_VALUES,
   assertFormatOrder,
+  isAutoConvertYaml,
   isFormatOrder,
   moveFormat,
   rowsForOrder,

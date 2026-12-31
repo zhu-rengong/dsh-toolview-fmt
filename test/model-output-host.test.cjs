@@ -53,26 +53,33 @@ async function loadPlugin() {
   return import('../index.js')
 }
 
-function configFor(state, initial = DEFAULT_FORMAT_ORDER) {
+function configFor(state, initial = DEFAULT_FORMAT_ORDER, autoConvertYaml = true) {
   state.order = [...initial]
-  return { formatOrder: { get: () => state.order } }
+  state.autoConvertYaml = autoConvertYaml
+  return {
+    formatOrder: { get: () => state.order },
+    autoConvertYaml: { get: () => state.autoConvertYaml },
+  }
 }
 
-async function applyOrder(order = DEFAULT_FORMAT_ORDER) {
+async function applyOrder(order = DEFAULT_FORMAT_ORDER, autoConvertYaml = true) {
   const plugin = await loadPlugin()
   const state = harness()
-  plugin.apply(state.ctx, configFor(state, order))
+  plugin.apply(state.ctx, configFor(state, order, autoConvertYaml))
   assert.notEqual(state.listener(), undefined)
   const invoke = (execution = exec, outcome = result, next = async () => ({ kind: 'accept' })) =>
     state.listener()(execution, outcome, next)
   return { invoke, warnings: state.warnings, state, plugin }
 }
 
-test('config defaults to YAML, formatted JSON, then raw and rejects invalid shapes', async () => {
+test('config defaults to YAML conversion on, YAML, formatted JSON, then raw, and rejects invalid shapes', async () => {
   const { Config } = await loadPlugin()
   const config = Config({})
+  assert.equal(config.autoConvertYaml.get(), true)
   assert.deepEqual(config.formatOrder.get(), ['yaml', 'json', 'raw'])
   assert.equal('modelOutput' in config, false)
+  assert.equal(Config({ autoConvertYaml: false }).autoConvertYaml.get(), false)
+  assert.equal(Config({ autoConvertYaml: true }).autoConvertYaml.get(), true)
   assert.deepEqual(Config({ formatOrder: ['raw', 'yaml', 'json'] }).formatOrder.get(), ['raw', 'yaml', 'json'])
   for (const value of [
     ['json', 'raw'],
@@ -80,6 +87,9 @@ test('config defaults to YAML, formatted JSON, then raw and rejects invalid shap
     ['json', 'pretty', 'raw'],
   ]) {
     assert.throws(() => Config({ formatOrder: value }))
+  }
+  for (const value of ['false', 0, 1, {}]) {
+    assert.throws(() => Config({ autoConvertYaml: value }))
   }
 })
 
@@ -108,6 +118,31 @@ test('reads the current order for every result without registering again', async
   assert.equal((await invoke()).content[0].text, '{\n  "a": 1,\n  "items": [\n    2,\n    3\n  ]\n}')
   state.order = ['raw', 'yaml', 'json']
   assert.deepEqual(await invoke(), { kind: 'accept' })
+})
+
+test('reads the current YAML switch for every result and keeps the saved order', async () => {
+  const { invoke, state } = await applyOrder(['yaml', 'json', 'raw'], false)
+  assert.deepEqual(await invoke(), {
+    kind: 'accept',
+    content: [{ type: 'text', text: '{\n  "a": 1,\n  "items": [\n    2,\n    3\n  ]\n}' }],
+  })
+  assert.deepEqual(state.order, ['yaml', 'json', 'raw'])
+
+  state.autoConvertYaml = true
+  assert.equal((await invoke()).content[0].text, 'a: 1\nitems:\n  - 2\n  - 3')
+  assert.deepEqual(state.order, ['yaml', 'json', 'raw'])
+
+  state.order = ['yaml', 'raw', 'json']
+  state.autoConvertYaml = false
+  assert.deepEqual(await invoke(), { kind: 'accept' })
+})
+
+test('disabling YAML still leaves formatted JSON available when it precedes raw', async () => {
+  const { invoke } = await applyOrder(['json', 'yaml', 'raw'], false)
+  assert.equal((await invoke()).content[0].text, '{\n  "a": 1,\n  "items": [\n    2,\n    3\n  ]\n}')
+
+  const rawFirst = await applyOrder(['raw', 'yaml', 'json'], false)
+  assert.deepEqual(await rawFirst.invoke(), { kind: 'accept' })
 })
 
 test('formats a successful direct result without mutating it', async () => {

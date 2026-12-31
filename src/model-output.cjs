@@ -401,12 +401,13 @@ function yamlFromAst(root) {
   return chunks.join('').replace(/\n$/, '')
 }
 
-function formatJsonForOrder(text, order) {
+function formatJsonForOrder(text, order, allowYaml = true) {
   if (typeof text !== 'string' || !Array.isArray(order)) return null
   let parsed = false
   let root = null
   for (const format of order) {
     if (format === 'raw') return null
+    if (format === 'yaml' && allowYaml === false) continue
     if (format !== 'json' && format !== 'yaml') continue
     if (!parsed) {
       root = parseJson(text)

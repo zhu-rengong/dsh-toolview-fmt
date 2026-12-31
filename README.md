@@ -2,7 +2,7 @@
 
 `dsh-toolview-fmt` adds native-style display controls to generic tool cards while leaving dedicated cards untouched. JSON panes get a three-state display selector, native YAML output panes get a two-state selector, and both get a separate YAML preview button.
 
-It can also choose an ordered policy for tool results before the model reads them. Display choices and model-facing formatting are independent: the controls never change what the model receives, and the format policy never changes tool inputs.
+It can also control whether JSON tool results are converted to YAML for the model and choose an ordered policy for those results before the model reads them. Display choices and model-facing formatting are independent: the controls never change what the model receives, and the format policy never changes tool inputs.
 
 ## Behavior
 
@@ -32,27 +32,30 @@ Recognition checks structure without interpreting scalar types or applying value
 
 ## Model-facing output
 
-Open **Settings → Tool output**, or the same page on this plugin's detail page, to reorder **YAML**, **Formatted JSON**, and **Raw text**. Moves save immediately, apply to future calls for all agents, and do not restart the plugin. The default order is `yaml`, `json`, `raw`.
+Open **Settings → Tool output**, or the same page on this plugin's detail page, to switch automatic JSON-to-YAML conversion and reorder **YAML**, **Formatted JSON**, and **Raw text**. Changes save immediately, apply to future calls for all agents, and do not restart the plugin. The switch is on and the default order is `yaml`, `json`, `raw`.
+
+Turning the switch off skips every YAML candidate and continues with the saved order. It does not remove YAML from the order or disable formatted JSON: with `yaml`, `json`, `raw`, valid JSON becomes formatted JSON; with `yaml`, `raw`, `json`, raw text still stops the search before formatted JSON; with `json`, `yaml`, `raw`, JSON already wins before YAML is reached. Turning the switch back on restores YAML at its saved position. Card display controls and the YAML preview are unaffected.
 
 Each candidate is checked against the whole top-level text, from top to bottom, and the first applicable format stops the search:
 
-- YAML applies to a valid JSON document that can be represented as YAML without duplicate keys, ambiguous scalar types, or lossy Unicode and numbers.
+- YAML applies, when the switch is on, to a valid JSON document that can be represented as YAML without duplicate keys, ambiguous scalar types, or lossy Unicode and numbers.
 - Formatted JSON applies to any valid JSON document. It adds two-space indentation while preserving key order, duplicate keys, escapes, and the original spelling of every number.
 - Raw text always applies and leaves the result unchanged. Any format placed after it never runs and is dimmed in the page, though its move buttons remain available so it can be moved back above raw.
 
-With the default order, safely representable JSON becomes YAML, other valid JSON falls back to formatted JSON, and non-JSON stays raw. Moving raw text to the top disables all conversion without a separate switch. JSON placed before YAML always wins for valid JSON. Only the whole top-level output is checked; code blocks and JSON inside strings are not searched or recursively converted.
+With the switch on and the default order, safely representable JSON becomes YAML, other valid JSON falls back to formatted JSON, and non-JSON stays raw. Moving raw text to the top disables all conversion even when the switch is on. JSON placed before YAML always wins for valid JSON. Only the whole top-level output is checked; code blocks and JSON inside strings are not searched or recursively converted.
 
-The page uses the same `formatOrder` plugin configuration as manual setup:
+The page uses the same plugin configuration as manual setup:
 
 ```yaml
 - insert:
     - id: dsh-toolview-fmt
       name: dsh-toolview-fmt
       config:
+        autoConvertYaml: true
         formatOrder: [yaml, json, raw]
 ```
 
-`formatOrder` is the only supported model-output field and must be a complete permutation. The former `modelOutput` field is not read or migrated. There are no size, node, or depth limits and no truncation by this plugin. Completed outputs and tool inputs are unchanged.
+`autoConvertYaml` is an optional boolean that defaults to `true`. `formatOrder` must be a complete permutation. The former `modelOutput` field is not read or migrated. There are no size, node, or depth limits and no truncation by this plugin. Completed outputs and tool inputs are unchanged.
 
 Only a successful, model-direct call is eligible. Its final content must be exactly one text block containing one complete JSON document. Calls inside `run_code`, tools that own final content through `finalizeContent`, errors, mixed content, and other text are left untouched.
 

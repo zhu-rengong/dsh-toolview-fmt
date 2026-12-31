@@ -2,7 +2,7 @@
 
 This plugin adds display controls to calls that use DSH's generic card. Dedicated built-in and third-party cards remain unchanged.
 
-It can optionally make the same JSON available to the model as formatted JSON or YAML. Display and model formatting are separate choices.
+It can optionally make the same JSON available to the model as formatted JSON or YAML and lets the user disable the JSON-to-YAML conversion. Display and model formatting are separate choices.
 
 ## Row and panes
 
@@ -41,10 +41,12 @@ DSH does not expose a button seat inside the existing generic ToolRow. The plugi
 
 ## Model-facing results
 
-The **Tool output** page in Settings, also available from the plugin detail page, orders three candidates: YAML, formatted JSON, and raw text. The default order is YAML, formatted JSON, raw. Moving a row saves the complete `formatOrder` permutation immediately and changes later tool results without restarting the plugin.
+The **Tool output** page in Settings, also available from the plugin detail page, has an **Automatically convert JSON to YAML** switch and orders three candidates: YAML, formatted JSON, and raw text. The switch is on and the default order is YAML, formatted JSON, raw. Changes save immediately and affect later tool results without restarting the plugin.
 
-The whole top-level output is checked from top to bottom, and the first applicable candidate stops the search. YAML applies only when the JSON document can be represented without ambiguity or loss. Formatted JSON applies to every valid JSON document and preserves key order, duplicate keys, escapes, and original number spelling. Raw text always applies. Formats after raw never run and are dimmed with an explanatory note, but can still be moved above raw to enable them again. Moving raw to the front disables conversion. Only the top-level document is considered; embedded or nested JSON is not extracted.
+Turning the switch off skips the YAML candidate wherever it appears and continues down the order. The YAML entry stays in place and its move buttons remain available, so it can be repositioned for when the switch is turned back on. The disabled YAML row is dimmed and says that it is skipped. Formatted JSON is still automatic when it is reached before raw text: YAML, JSON, raw yields formatted JSON; YAML, raw, JSON yields raw; JSON, YAML, raw is unchanged. Card display controls and previews are not affected.
 
-The same policy is available manually through `formatOrder`; it replaces the earlier `modelOutput` field without compatibility migration. Only a successful direct call whose entire result is one text block containing valid JSON is eligible. Tool inputs, errors, mixed content, `run_code` sub-dispatches, and tools with their own content finalization are untouched.
+The whole top-level output is checked from top to bottom, and the first applicable candidate stops the search. YAML applies only when the switch is on and the JSON document can be represented without ambiguity or loss. Formatted JSON applies to every valid JSON document and preserves key order, duplicate keys, escapes, and original number spelling. Raw text always applies. Formats after raw never run and are dimmed with an explanatory note, but can still be moved above raw to enable them again. Moving raw to the front disables conversion even when the YAML switch is on. Only the top-level document is considered; embedded or nested JSON is not extracted.
+
+The same policy is available manually through the boolean `autoConvertYaml` and the `formatOrder` permutation; `formatOrder` replaces the earlier `modelOutput` field without compatibility migration. Only a successful direct call whose entire result is one text block containing valid JSON is eligible. Tool inputs, errors, mixed content, `run_code` sub-dispatches, and tools with their own content finalization are untouched.
 
 Conversion uses iterative parsing and traversal, so no artificial size, node, or depth limit exists. The selected text is the canonical result shared by the model, session log, and generic card. It is not a separate model-only copy. A converted generic output is recognized as native YAML and gets the Raw/YAML selector and YAML preview without changing its text. Changes affect future calls only, and downstream DSH policies can still replace or truncate the result.
